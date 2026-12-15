@@ -456,15 +456,12 @@
   }
 
   async function renderShorts() {
-    const result = await state.db.from("videos")
-      .select("id,user_id,title,description,video_path,view_count,published_at,profiles!videos_user_id_fkey(username,display_name,avatar_url)")
-      .eq("status", "published").eq("visibility", "public").eq("is_short", true)
-      .order("published_at", { ascending: false }).limit(40);
+    const result = await state.db.rpc("get_public_shorts");
     if (result.error) {
       shell(emptyState("Couldn't load Shorts", esc(result.error.message)));
       return;
     }
-    const shorts = result.data || [];
+    const shorts = Array.isArray(result.data) ? result.data : [];
     if (!shorts.length) {
       shell(emptyState("No Shorts yet", "Vertical videos uploaded as Shorts will appear here.", state.user ? '<a class="primary-button" href="/upload" data-link>Upload a Short</a>' : ''));
       return;

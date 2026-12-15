@@ -635,14 +635,13 @@
           email: email,
           password: password,
           options: {
-            data: { username: username, display_name: String(data.get("display_name") || username).trim() },
-            emailRedirectTo: new URL("/", window.location.href).toString()
+            data: { username: username, display_name: String(data.get("display_name") || username).trim() }
           }
         });
         if (result.error) throw result.error;
         if (!result.data.session) {
           message.className = "form-success";
-          message.textContent = "Account created, but Supabase still requires email confirmation. Turn off Confirm email in Supabase Authentication settings to allow password-only sign-in.";
+          message.textContent = "Account created. You can sign in once new accounts are enabled and email confirmation is disabled in Supabase.";
           submit.disabled = false;
           return;
         }

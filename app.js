@@ -446,6 +446,7 @@
       '<div class="field"><label for="upload-title">Title (required)</label><input id="upload-title" name="title" maxlength="100" required placeholder="Add a title that describes your video"></div>' +
       '<div class="field"><label for="upload-description">Description</label><textarea id="upload-description" name="description" maxlength="5000" placeholder="Tell viewers about your video"></textarea></div>' +
       '<div class="field"><label for="upload-thumbnail">Thumbnail (optional)</label><input id="upload-thumbnail" name="thumbnail" type="file" accept="image/png,image/jpeg,image/webp"></div>' +
+      '<div class="field"><label for="upload-type">Video format</label><select id="upload-type" name="video_type"><option value="regular">Regular video</option><option value="short">Short (vertical, up to 3 minutes)</option></select></div>' +
       '<div class="field"><label for="upload-category">Category</label><select id="upload-category" name="category"><option>Gaming</option><option>Music</option><option>People & Blogs</option><option>Entertainment</option><option>Education</option><option>Science & Technology</option><option>Sports</option><option>News & Politics</option><option>Comedy</option><option>Film & Animation</option></select></div>' +
       '<div class="field"><label for="upload-visibility">Visibility</label><select id="upload-visibility" name="visibility"><option value="public">Public</option><option value="unlisted">Unlisted</option><option value="private">Private</option></select></div>' +
       '<div class="notice">Large videos use resumable uploads. Upload limits still depend on the maximum file size configured in your Supabase project.</div>' +
@@ -455,7 +456,40 @@
   }
 
   async function renderShorts() {
-    shell(emptyState("Shorts are coming later", "The first version focuses on normal video uploads, channels, and watch pages."));
+    const result = await state.db.from("videos")
+      .select("id,user_id,title,description,video_path,view_count,published_at,profiles!videos_user_id_fkey(username,display_name,avatar_url)")
+      .eq("status", "published").eq("visibility", "public").eq("is_short", true)
+      .order("published_at", { ascending: false }).limit(40);
+    if (result.error) {
+      shell(emptyState("Couldn't load Shorts", esc(result.error.message)));
+      return;
+    }
+    const shorts = result.data || [];
+    if (!shorts.length) {
+      shell(emptyState("No Shorts yet", "Vertical videos uploaded as Shorts will appear here.", state.user ? '<a class="primary-button" href="/upload" data-link>Upload a Short</a>' : ''));
+      return;
+    }
+    const cards = await Promise.all(shorts.map(async function (short) {
+      const signed = await state.db.storage.from("videos").createSignedUrl(short.video_path, 86400);
+      if (signed.error) return "";
+      const profile = short.profiles || {};
+      return '<article class="short-item"><video class="short-player" src="' + esc(signed.data.signedUrl) + '" playsinline loop muted controls preload="metadata"></video>' +
+        '<div class="short-overlay"><div class="short-copy"><a href="/@' + esc(profile.username || "") + '" data-link>' + esc(profile.display_name || profile.username || "Bingus Tube") + '</a>' +
+        '<h2>' + esc(short.title) + '</h2><span>' + formatViews(short.view_count) + ' views</span></div>' +
+        '<a class="short-watch-link" href="/watch?v=' + encodeURIComponent(short.id) + '" data-link>Open video</a></div></article>';
+    }));
+    shell('<div class="shorts-page"><div class="shorts-heading"><h1>Shorts</h1><a class="secondary-button" href="/upload" data-link>Upload a Short</a></div><div class="shorts-feed">' + cards.filter(Boolean).join("") + '</div></div>', "shorts-shell");
+    const players = Array.from(document.querySelectorAll(".short-player"));
+    if ("IntersectionObserver" in window) {
+      const observer = new IntersectionObserver(function (entries) {
+        entries.forEach(function (entry) {
+          const player = entry.target;
+          if (entry.isIntersecting && entry.intersectionRatio >= 0.7) player.play().catch(function () {});
+          else player.pause();
+        });
+      }, { threshold: [0, 0.7, 1] });
+      players.forEach(function (player) { observer.observe(player); });
+    }
   }
 
   async function render() {
@@ -527,17 +561,21 @@
     });
   }
 
-  function videoDuration(file) {
+  function videoMetadata(file) {
     return new Promise(function (resolve) {
       const url = URL.createObjectURL(file);
       const probe = document.createElement("video");
       probe.preload = "metadata";
       probe.onloadedmetadata = function () {
-        const duration = Number.isFinite(probe.duration) ? probe.duration : 0;
+        const metadata = {
+          duration: Number.isFinite(probe.duration) ? probe.duration : 0,
+          width: probe.videoWidth || 0,
+          height: probe.videoHeight || 0
+        };
         URL.revokeObjectURL(url);
-        resolve(duration);
+        resolve(metadata);
       };
-      probe.onerror = function () { URL.revokeObjectURL(url); resolve(0); };
+      probe.onerror = function () { URL.revokeObjectURL(url); resolve({ duration: 0, width: 0, height: 0 }); };
       probe.src = url;
     });
   }
@@ -550,6 +588,7 @@
     if (!file.type.startsWith("video/")) { toast("Choose a supported video file."); return; }
     if (!title) { toast("Add a video title."); return; }
 
+    const isShort = form.elements.video_type && form.elements.video_type.value === "short";
     const button = document.getElementById("upload-submit");
     const status = document.getElementById("upload-status");
     const progress = document.getElementById("upload-progress");
@@ -578,7 +617,14 @@
         });
         if (thumbResult.error) throw thumbResult.error;
       }
-      const duration = await videoDuration(file);
+      const metadata = await videoMetadata(file);
+      const duration = metadata.duration;
+      if (isShort && (!metadata.width || !metadata.height || metadata.height <= metadata.width)) {
+        throw new Error("Shorts must be vertical videos (height greater than width).");
+      }
+      if (isShort && duration > 180) {
+        throw new Error("Shorts must be 3 minutes or shorter.");
+      }
       status.textContent = "Uploading video… 0%";
       await uploadTus(file, videoPath, function (percent) {
         if (progress) progress.style.width = percent + "%";
@@ -593,6 +639,7 @@
         video_path: videoPath,
         thumbnail_path: thumbPath,
         duration: duration,
+        is_short: isShort,
         category: form.elements.category.value,
         visibility: form.elements.visibility.value,
         status: "published"

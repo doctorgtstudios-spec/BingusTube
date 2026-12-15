@@ -42,10 +42,10 @@ Create a Pages project and connect this repository:
 - Repository: doctorgtstudios-spec/BingusTube
 - Production branch: main
 - Framework preset: None
-- Build command: leave blank
+- Build command: exit 0
 - Build output directory: . (repository root)
 
-The functions directory and _routes.json are already in the repo. Cloudflare Pages will deploy the /api/config Function and serve the frontend as static assets.
+The functions directory and _routes.json are already in the repo. Cloudflare's static HTML deployment guide recommends exit 0 when using Pages Functions without a build step. Cloudflare Pages will deploy the /api/config Function and serve the frontend as static assets.
 
 Your intended site address can be https://BingusTube.pages.dev. Cloudflare project names are unique and case-insensitive; use bingustube as the Pages project name if it is available.
 

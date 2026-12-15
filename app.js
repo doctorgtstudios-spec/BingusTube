@@ -552,6 +552,7 @@
     }
     const thumbFile = form.elements.thumbnail.files[0];
     let thumbPath = null;
+    let videoUploaded = false;
     try {
       if (thumbFile) {
         const thumbExt = (thumbFile.type.split("/")[1] || "jpg").replace("jpeg", "jpg");
@@ -569,6 +570,7 @@
         if (progress) progress.style.width = percent + "%";
         if (status) status.textContent = "Uploading video… " + percent + "%";
       });
+      videoUploaded = true;
       status.textContent = "Saving video details…";
       const insert = await state.db.from("videos").insert({
         user_id: userId,
@@ -591,6 +593,10 @@
       status.className = "form-error";
       button.disabled = false;
       button.textContent = "Retry upload";
+      if (videoUploaded) {
+        const cleanup = await state.db.storage.from("videos").remove([videoPath]);
+        if (!cleanup.error) localStorage.removeItem(resumeKey);
+      }
       if (thumbPath) await state.db.storage.from("video-thumbnails").remove([thumbPath]).catch(function () {});
       throw error;
     }

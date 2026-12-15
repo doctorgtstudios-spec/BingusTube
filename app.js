@@ -628,7 +628,7 @@
         if (result.error) throw result.error;
         if (!result.data.session) {
           message.className = "form-success";
-          message.textContent = "Account created. Check your email to confirm your address, then sign in.";
+          message.innerHTML = "Account created. Check your email to confirm your address. If the link is outdated, <button type=\"button\" class=\"secondary-button\" data-action=\"resend-verification\" data-email=\"" + esc(email) + "\">Resend verification email</button>.";
           submit.disabled = false;
           return;
         }
@@ -769,6 +769,29 @@
       await state.db.auth.signOut();
       state.session = null; state.user = null; state.profile = null;
       navigate("/");
+    } else if (action === "resend-verification") {
+      const email = button.dataset.email || "";
+      button.disabled = true;
+      button.textContent = "Sending…";
+      const result = await state.db.auth.resend({
+        type: "signup",
+        email: email,
+        options: { emailRedirectTo: new URL("/", window.location.href).toString() }
+      });
+      const message = document.getElementById("auth-message");
+      if (result.error) {
+        if (message) {
+          message.className = "form-error";
+          message.textContent = result.error.message;
+        }
+        button.disabled = false;
+        button.textContent = "Resend verification email";
+      } else {
+        if (message) {
+          message.className = "form-success";
+          message.textContent = "A new verification email has been sent to " + email + ".";
+        }
+      }
     } else if (action === "pick-video") {
       document.getElementById("video-file").click();
     } else if (action === "like") {

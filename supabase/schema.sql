@@ -72,7 +72,10 @@ begin
     '[^a-zA-Z0-9_]', '', 'g'
   ));
   if length(clean_name) < 3 then clean_name := 'user'; end if;
-  clean_name := left(clean_name, 22) || '_' || left(replace(new.id::text, '-', ''), 6);
+  if exists (select 1 from public.profiles p where p.username = clean_name) then
+    clean_name := left(clean_name, 21) || '_' || left(replace(new.id::text, '-', ''), 8);
+  end if;
+  clean_name := left(clean_name, 30);
   chosen_display := coalesce(nullif(new.raw_user_meta_data->>'display_name', ''), split_part(coalesce(new.email, 'Bingus Tube user'), '@', 1));
 
   insert into public.profiles (id, username, display_name)

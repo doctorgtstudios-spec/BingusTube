@@ -619,7 +619,7 @@
     const mode = form.dataset.mode;
     const message = document.getElementById("auth-message");
     const data = new FormData(form);
-    const email = String(data.get("email") || "").trim();
+    const email = String(data.get("email") || "").trim().toLowerCase();
     const password = String(data.get("password") || "");
     message.className = "";
     message.textContent = "Please wait…";
@@ -655,7 +655,9 @@
       navigate("/");
     } catch (error) {
       message.className = "form-error";
-      message.textContent = error.message || "Couldn't sign in.";
+      message.textContent = error.message === "Invalid login credentials"
+        ? "Email or password is incorrect. Check that you registered this email, or use Forgot password? to set a new password."
+        : (error.message || "Could not sign in.");
       submit.disabled = false;
     }
   }

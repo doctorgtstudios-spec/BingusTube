@@ -771,7 +771,13 @@
       navigate("/");
     } else if (action === "resend-verification") {
       const email = button.dataset.email || (document.getElementById("auth-email") ? document.getElementById("auth-email").value.trim() : "");
-      if (!email) {\n        const message = document.getElementById("auth-message");\n        if (message) { message.className = "form-error"; message.textContent = "Enter your email address first."; }\n        return;\n      }\n      button.disabled = true;\n      button.textContent = "Sending…";
+      if (!email) {
+        const message = document.getElementById("auth-message");
+        if (message) { message.className = "form-error"; message.textContent = "Enter your email address first."; }
+        return;
+      }
+      button.disabled = true;
+      button.textContent = "Sending…";
       const result = await state.db.auth.resend({
         type: "signup",
         email: email,

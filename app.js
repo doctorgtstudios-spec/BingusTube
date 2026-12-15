@@ -11,7 +11,7 @@
     loading: false
   };
 
-  const categories = ["All", "Gaming", "Music", "Live", "Podcasts", "Mixes", "Recently uploaded", "Watched"];
+  const categories = ["All", "Gaming", "Music", "Entertainment", "People & Blogs", "Education", "Science & Technology", "Sports", "Comedy", "Film & Animation"];
 
   const paths = {
     menu: '<path d="M4 6h16M4 12h16M4 18h16"/>',
@@ -245,7 +245,7 @@
       return;
     }
     const video = result.data;
-    const signed = await state.db.storage.from("videos").createSignedUrl(video.video_path, 3600);
+    const signed = await state.db.storage.from("videos").createSignedUrl(video.video_path, 86400);
     if (signed.error || !signed.data) {
       shell(emptyState("Video playback is unavailable", "Storage access was denied. Check the videos bucket policies in Supabase."));
       return;

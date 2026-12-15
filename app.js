@@ -1,0 +1,833 @@
+(() => {
+  const app = document.getElementById("app");
+  const state = {
+    db: null,
+    config: null,
+    session: null,
+    user: null,
+    profile: null,
+    sidebarCollapsed: localStorage.getItem("bt-sidebar-collapsed") === "1",
+    category: "All",
+    loading: false
+  };
+
+  const categories = ["All", "Gaming", "Music", "Live", "Podcasts", "Mixes", "Recently uploaded", "Watched"];
+
+  const paths = {
+    menu: '<path d="M4 6h16M4 12h16M4 18h16"/>',
+    search: '<circle cx="10.8" cy="10.8" r="6.8"/><path d="m16 16 4.5 4.5"/>',
+    home: '<path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>',
+    shorts: '<path d="m16.5 3.2 3.2 1.9a3 3 0 0 1 0 5.2l-3.2 1.9-2.8-1.6 3.6-2.1-3.6-2.1zM7.5 20.8l-3.2-1.9a3 3 0 0 1 0-5.2l3.2-1.9 2.8 1.6-3.6 2.1 3.6 2.1zM7.5 3.2l9 5.2M16.5 20.8l-9-5.2"/>',
+    subs: '<path d="M4 7h16v13H4zM8 4h8M9 10v7m6-7v7"/>',
+    you: '<circle cx="12" cy="8" r="3.5"/><path d="M5 21a7 7 0 0 1 14 0"/>',
+    history: '<path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5m4-1v5l3 2"/>',
+    video: '<rect x="3" y="5" width="14" height="14" rx="2"/><path d="m17 10 4-2v8l-4-2z"/>',
+    clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+    like: '<path d="M7 10v11H4a1 1 0 0 1-1-1v-9a1 1 0 0 1 1-1zm0 0 5-7a3 3 0 0 1 2 3l-1 4h6a2 2 0 0 1 2 2l-1.5 8a2 2 0 0 1-2 1H7"/>',
+    upload: '<path d="M12 16V4m-5 5 5-5 5 5M4 17v3h16v-3"/>',
+    bell: '<path d="M18 9a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/>',
+    more: '<circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/>',
+    share: '<path d="M12 15V3m-5 5 5-5 5 5M5 13v7h14v-7"/>',
+    check: '<path d="m5 12 4 4L19 6"/>',
+    play: '<path d="m8 5 11 7-11 7z" fill="currentColor" stroke="none"/>',
+    close: '<path d="m6 6 12 12M18 6 6 18"/>',
+    chevron: '<path d="m9 18 6-6-6-6"/>',
+    settings: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1-1.6 2.7-.2-.1a1.7 1.7 0 0 0-1.8.2l-.2.1h-3.2l-.1-.2a1.7 1.7 0 0 0-1.6-1l-.2.1-2.7-1.6.1-.2a1.7 1.7 0 0 0-.2-1.8l-.1-.2v-3.2l.2-.1a1.7 1.7 0 0 0 1-1.6l-.1-.2 1.6-2.7.2.1a1.7 1.7 0 0 0 1.8-.2l.2-.1h3.2l.1.2a1.7 1.7 0 0 0 1.6 1l.2-.1 2.7 1.6-.1.2a1.7 1.7 0 0 0 .2 1.8l.1.2v3.2z"/>'
+  };
+
+  function icon(name, size = 22) {
+    return '<svg width="' + size + '" height="' + size + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + (paths[name] || paths.more) + '</svg>';
+  }
+
+  function esc(value) {
+    return String(value == null ? "" : value).replace(/[&<>"']/g, function (ch) {
+      return ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[ch];
+    });
+  }
+
+  function initials(value) {
+    return String(value || "B").trim().split(/\s+/).slice(0, 2).map(function (part) { return part[0] || ""; }).join("").toUpperCase();
+  }
+
+  function avatar(profile, sizeClass) {
+    const name = profile && (profile.display_name || profile.username) || "Bingus Tube user";
+    const image = profile && profile.avatar_url;
+    return '<div class="avatar ' + (sizeClass || "") + '">' + (image ? '<img src="' + esc(image) + '" alt="">' : esc(initials(name))) + '</div>';
+  }
+
+  function brand() {
+    return '<a class="brand" href="/" data-link><span class="brand-mark"><span></span></span><span>Bingus Tube</span><sup>RO</sup></a>';
+  }
+
+  function navItem(path, label, name, active) {
+    return '<a class="sidebar-link ' + (active ? "active" : "") + '" href="' + path + '" data-link>' + icon(name) + '<span>' + label + '</span></a>';
+  }
+
+  function header() {
+    const profile = state.profile;
+    const user = state.user;
+    const userName = profile ? (profile.display_name || profile.username) : (user ? user.email : "");
+    const userAvatar = profile && profile.avatar_url
+      ? '<img src="' + esc(profile.avatar_url) + '" alt="">'
+      : esc(initials(userName));
+    return '<header class="app-header">' +
+      '<div class="header-left"><button class="icon-button" data-action="sidebar-toggle" aria-label="Toggle menu">' + icon("menu") + '</button>' +
+      brand() + '</div>' +
+      '<form class="search-wrap" data-form="search"><input class="search-box" type="search" name="q" placeholder="Search" aria-label="Search" value="' + esc(new URLSearchParams(location.search).get("search_query") || "") + '">' +
+      '<button class="search-submit" type="submit" aria-label="Search">' + icon("search", 21) + '</button></form>' +
+      '<div class="header-right">' +
+      (user ? '<a href="/upload" data-link class="create-button">' + icon("upload", 18) + '<span>Create</span></a><button class="icon-button" aria-label="Notifications">' + icon("bell") + '</button>' +
+        '<div class="profile-menu" id="profile-menu"><button class="header-avatar" data-action="profile-toggle" aria-label="Account">' + userAvatar + '</button>' +
+        '<div class="profile-popover"><div class="popover-user">' + avatar(profile) + '<div><strong>' + esc(userName || "Your account") + '</strong><small>@' + esc(profile ? profile.username : "") + '</small></div></div>' +
+        '<a class="menu-item" href="/studio" data-link>' + icon("video", 19) + ' YouTube Studio</a>' +
+        '<a class="menu-item" href="/@' + esc(profile ? profile.username : "") + '" data-link>' + icon("you", 19) + ' Your channel</a>' +
+        '<button class="menu-item" data-action="logout">' + icon("close", 19) + ' Sign out</button></div></div>'
+        : '<a class="signin-button" href="/signin" data-link>' + icon("you", 19) + ' Sign in</a>') +
+      '</div></header>';
+  }
+
+  function sidebar() {
+    const path = location.pathname;
+    const homeActive = path === "/";
+    return '<aside class="sidebar">' +
+      '<section class="sidebar-section">' +
+      navItem("/", "Home", "home", homeActive) +
+      navItem("/shorts", "Shorts", "shorts", path === "/shorts") +
+      navItem("/feed/subscriptions", "Subscriptions", "subs", path === "/feed/subscriptions") +
+      '</section><section class="sidebar-section">' +
+      '<div class="sidebar-label">You ' + icon("chevron", 16) + '</div>' +
+      navItem("/feed/history", "History", "history", path === "/feed/history") +
+      navItem("/studio", "Your videos", "video", path === "/studio") +
+      navItem("/feed/watch-later", "Watch later", "clock", path === "/feed/watch-later") +
+      navItem("/feed/liked", "Liked videos", "like", path === "/feed/liked") +
+      '</section><section class="sidebar-section extra">' +
+      '<div class="sidebar-label">Explore</div>' +
+      navItem("/results?search_query=gaming", "Gaming", "video", false) +
+      navItem("/results?search_query=music", "Music", "subs", false) +
+      '</section><div class="sidebar-note">Sign in to like videos, comment, subscribe, and upload your own videos.</div>' +
+      '<div class="sidebar-foot">About &nbsp; Press &nbsp; Copyright<br>Contact us &nbsp; Creators<br><br>© 2026 Bingus Tube</div>' +
+      '</aside>';
+  }
+
+  function shell(content, className) {
+    app.innerHTML = '<div id="shell" class="app-shell ' + (state.sidebarCollapsed ? "collapsed " : "") + (className || "") + '">' +
+      header() + sidebar() + '<main class="main-content">' + content + '</main><div id="toast-slot"></div></div>';
+  }
+
+  function toast(message) {
+    const slot = document.getElementById("toast-slot") || app;
+    const node = document.createElement("div");
+    node.className = "toast";
+    node.textContent = message;
+    slot.appendChild(node);
+    setTimeout(function () { node.remove(); }, 3200);
+  }
+
+  function formatViews(count) {
+    const n = Number(count || 0);
+    if (n >= 1000000) return (n / 1000000).toFixed(n >= 10000000 ? 0 : 1) + "M views";
+    if (n >= 1000) return (n / 1000).toFixed(n >= 100000 ? 0 : 1) + "K views";
+    return n + (n === 1 ? " view" : " views");
+  }
+
+  function timeAgo(value) {
+    if (!value) return "";
+    const seconds = Math.max(0, Math.floor((Date.now() - new Date(value).getTime()) / 1000));
+    if (seconds < 60) return "just now";
+    if (seconds < 3600) return Math.floor(seconds / 60) + " minutes ago";
+    if (seconds < 86400) return Math.floor(seconds / 3600) + " hours ago";
+    if (seconds < 2592000) return Math.floor(seconds / 86400) + " days ago";
+    if (seconds < 31536000) return Math.floor(seconds / 2592000) + " months ago";
+    return Math.floor(seconds / 31536000) + " years ago";
+  }
+
+  function durationText(value) {
+    const total = Math.max(0, Math.floor(Number(value || 0)));
+    const h = Math.floor(total / 3600);
+    const m = Math.floor((total % 3600) / 60);
+    const s = total % 60;
+    if (h) return h + ":" + String(m).padStart(2, "0") + ":" + String(s).padStart(2, "0");
+    return m + ":" + String(s).padStart(2, "0");
+  }
+
+  function thumbnailUrl(video) {
+    if (!video.thumbnail_path) return "";
+    return state.db.storage.from("video-thumbnails").getPublicUrl(video.thumbnail_path).data.publicUrl;
+  }
+
+  function thumb(video, compact) {
+    const url = thumbnailUrl(video);
+    return '<div class="video-thumb">' +
+      (url ? '<img loading="lazy" src="' + esc(url) + '" alt="">' : '<div class="video-thumb-placeholder">' + icon("play", compact ? 26 : 34) + '</div>') +
+      (video.duration ? '<span class="duration">' + durationText(video.duration) + '</span>' : '') +
+      '</div>';
+  }
+
+  function videoCard(video) {
+    const profile = video.profiles || {};
+    const handle = profile.username || "channel";
+    const title = esc(video.title);
+    return '<a class="video-card" href="/watch?v=' + encodeURIComponent(video.id) + '" data-link>' +
+      thumb(video, false) +
+      '<div class="video-meta">' + avatar(profile) + '<div class="video-copy">' +
+      '<h3 class="video-title">' + title + '</h3>' +
+      '<div class="video-channel">' + esc(profile.display_name || handle) + '</div>' +
+      '<div class="video-stats">' + formatViews(video.view_count) + ' · ' + timeAgo(video.published_at || video.created_at) + '</div>' +
+      '</div></div></a>';
+  }
+
+  function compactCard(video) {
+    const profile = video.profiles || {};
+    return '<a class="compact-card" href="/watch?v=' + encodeURIComponent(video.id) + '" data-link>' +
+      thumb(video, true) + '<div class="video-copy"><h3 class="video-title">' + esc(video.title) + '</h3>' +
+      '<div class="video-channel">' + esc(profile.display_name || profile.username || "Bingus Tube") + '</div>' +
+      '<div class="video-stats">' + formatViews(video.view_count) + '</div></div></a>';
+  }
+
+  function emptyState(title, message, button) {
+    return '<div class="empty-state">' + icon("video", 48) + '<h2>' + title + '</h2><p>' + message + '</p>' + (button || "") + '</div>';
+  }
+
+  async function fetchFeed(options) {
+    let query = state.db.from("videos")
+      .select("id,user_id,title,description,video_path,thumbnail_path,duration,category,visibility,status,view_count,created_at,published_at,profiles(username,display_name,avatar_url)")
+      .eq("status", "published")
+      .eq("visibility", "public")
+      .order("published_at", { ascending: false })
+      .limit((options && options.limit) || 32);
+
+    if (options && options.userId) query = query.eq("user_id", options.userId);
+    if (options && options.category && options.category !== "All") query = query.eq("category", options.category);
+    if (options && options.search) query = query.ilike("title", "%" + options.search.replace(/[%_]/g, "") + "%");
+    if (options && options.ids) query = query.in("id", options.ids);
+    const result = await query;
+    if (result.error) throw result.error;
+    return result.data || [];
+  }
+
+  async function renderHome() {
+    const params = new URLSearchParams(location.search);
+    const chosen = params.get("category") || "All";
+    let videos = [];
+    let error = null;
+    try { videos = await fetchFeed({ category: chosen }); } catch (e) { error = e; }
+    const chips = '<div class="chip-row">' + categories.map(function (item) {
+      return '<a class="chip ' + (chosen === item ? "active" : "") + '" href="' + (item === "All" ? "/" : "/?category=" + encodeURIComponent(item)) + '" data-link>' + esc(item) + '</a>';
+    }).join("") + '</div>';
+    let body;
+    if (error) body = emptyState("Couldn't load videos", esc(error.message || "Check your Supabase setup and RLS policies."));
+    else if (!videos.length) body = emptyState("Your feed is empty", "Videos uploaded to Bingus Tube will show up here. Sign in and upload the first one.", '<a class="primary-button" href="/upload" data-link>Upload a video</a>');
+    else body = '<div class="video-grid">' + videos.map(videoCard).join("") + '</div>';
+    shell(chips + body);
+  }
+
+  async function renderSearch() {
+    const params = new URLSearchParams(location.search);
+    const term = params.get("search_query") || "";
+    let videos = [];
+    let error = null;
+    try { videos = term ? await fetchFeed({ search: term, limit: 50 }) : []; } catch (e) { error = e; }
+    const content = '<div class="page-heading"><h1>Search results</h1></div>' +
+      (error ? emptyState("Search failed", esc(error.message)) :
+        (videos.length ? '<div class="video-grid">' + videos.map(videoCard).join("") + '</div>' :
+          emptyState(term ? "No videos found" : "Search Bingus Tube", term ? 'No public videos matched "' + esc(term) + '".' : "Enter a search term above.")));
+    shell(content);
+  }
+
+  async function renderWatch() {
+    const id = new URLSearchParams(location.search).get("v");
+    if (!id) { shell(emptyState("Video not found", "This watch link is missing a video ID.")); return; }
+    const result = await state.db.from("videos")
+      .select("id,user_id,title,description,video_path,thumbnail_path,duration,category,visibility,status,view_count,created_at,published_at,profiles(id,username,display_name,avatar_url)")
+      .eq("id", id).maybeSingle();
+    if (result.error || !result.data) {
+      shell(emptyState("This video isn't available", "It may have been removed, made private, or the link may be incorrect."));
+      return;
+    }
+    const video = result.data;
+    const signed = await state.db.storage.from("videos").createSignedUrl(video.video_path, 3600);
+    if (signed.error || !signed.data) {
+      shell(emptyState("Video playback is unavailable", "Storage access was denied. Check the videos bucket policies in Supabase."));
+      return;
+    }
+
+    if (video.visibility !== "private") {
+      const view = await state.db.rpc("increment_video_views", { p_video_id: id });
+      if (!view.error && view.data != null) video.view_count = view.data;
+    }
+
+    const profile = video.profiles || {};
+    const canInteract = !!state.user;
+    let likeCount = 0;
+    let liked = false;
+    let subscribed = false;
+    let subscriberCount = 0;
+    try {
+      const likes = await state.db.from("likes").select("user_id", { count: "exact", head: true }).eq("video_id", id);
+      likeCount = likes.count || 0;
+      if (state.user) {
+        const mine = await state.db.from("likes").select("video_id").eq("video_id", id).eq("user_id", state.user.id).maybeSingle();
+        liked = !!mine.data;
+      }
+      if (profile.id) {
+        const count = await state.db.from("subscriptions").select("subscriber_id", { count: "exact", head: true }).eq("channel_id", profile.id);
+        subscriberCount = count.count || 0;
+        if (state.user) {
+          const sub = await state.db.from("subscriptions").select("channel_id").eq("channel_id", profile.id).eq("subscriber_id", state.user.id).maybeSingle();
+          subscribed = !!sub.data;
+        }
+      }
+    } catch (e) { console.warn("Could not load engagement counts", e); }
+
+    const commentsResult = await state.db.from("comments")
+      .select("id,content,created_at,user_id,profiles(username,display_name,avatar_url)")
+      .eq("video_id", id).order("created_at", { ascending: false }).limit(80);
+    const comments = commentsResult.data || [];
+    const next = await fetchFeed({ limit: 8 }).catch(function () { return []; });
+    const commentList = comments.length ? comments.map(function (comment) {
+      return '<div class="comment">' + avatar(comment.profiles) + '<div class="comment-body"><strong>' + esc((comment.profiles && (comment.profiles.display_name || comment.profiles.username)) || "Bingus Tube user") + '</strong><span class="comment-time">' + timeAgo(comment.created_at) + '</span><p>' + esc(comment.content) + '</p></div></div>';
+    }).join("") : '<p class="video-channel">No comments yet.</p>';
+
+    const content = '<div class="watch-layout"><section>' +
+      '<div class="player-frame"><video controls autoplay playsinline preload="metadata" src="' + esc(signed.data.signedUrl) + '"></video></div>' +
+      '<h1 class="watch-title">' + esc(video.title) + '</h1>' +
+      '<div class="watch-toolbar"><div class="channel-inline">' + avatar(profile) +
+      '<div><strong>' + esc(profile.display_name || profile.username || "Bingus Tube channel") + '</strong><small>' + subscriberCount.toLocaleString() + ' subscribers</small></div>' +
+      (state.user && state.user.id !== video.user_id ? '<button class="subscribe-button ' + (subscribed ? "subscribed" : "") + '" data-action="subscribe" data-channel="' + esc(profile.id) + '">' + (subscribed ? "Subscribed" : "Subscribe") + '</button>' : '') +
+      '</div><div class="action-pills"><button class="action-pill ' + (liked ? "selected" : "") + '" data-action="like" data-video="' + esc(id) + '">' + icon("like", 18) + ' ' + likeCount.toLocaleString() + '</button>' +
+      '<button class="action-pill" data-action="share" data-url="' + esc(location.href) + '">' + icon("share", 18) + ' Share</button>' +
+      '<button class="action-pill" data-action="watch-later" data-video="' + esc(id) + '">' + icon("clock", 18) + ' Save</button></div></div>' +
+      '<div class="description-box"><strong>' + formatViews(video.view_count) + ' · ' + timeAgo(video.published_at || video.created_at) + '</strong><br>' + esc(video.description || "No description added.") + '</div>' +
+      '<h2 class="comment-heading">' + comments.length + ' Comments</h2>' +
+      (canInteract ? '<form class="comment-form" data-form="comment"><input type="hidden" name="video_id" value="' + esc(id) + '"><input id="comment-field" name="content" maxlength="5000" placeholder="Add a comment…" required><button class="primary-button" type="submit">Comment</button></form>' :
+        '<p class="video-channel"><a href="/signin" data-link>Sign in</a> to leave a comment.</p>') +
+      '<div class="comments-list">' + commentList + '</div>' +
+      '</section><aside class="watch-next">' + (next.filter(function (item) { return item.id !== video.id; }).map(compactCard).join("") || '') + '</aside></div>';
+    shell(content);
+    try {
+      const ids = JSON.parse(localStorage.getItem("bt-history") || "[]").filter(function (x) { return x !== id; });
+      ids.unshift(id);
+      localStorage.setItem("bt-history", JSON.stringify(ids.slice(0, 80)));
+    } catch (e) { /* private browsing storage may be disabled */ }
+  }
+
+  async function renderChannel() {
+    const handle = decodeURIComponent(location.pathname.slice(2)).toLowerCase();
+    const profileResult = await state.db.from("profiles").select("*").eq("username", handle).maybeSingle();
+    if (profileResult.error || !profileResult.data) {
+      shell(emptyState("Channel not found", "There is no Bingus Tube channel with that handle."));
+      return;
+    }
+    const profile = profileResult.data;
+    const videosResult = await state.db.from("videos")
+      .select("id,user_id,title,description,thumbnail_path,duration,view_count,created_at,published_at,profiles(username,display_name,avatar_url)")
+      .eq("user_id", profile.id).eq("visibility", "public").eq("status", "published")
+      .order("published_at", { ascending: false });
+    const videos = videosResult.data || [];
+    const countResult = await state.db.from("subscriptions").select("subscriber_id", { count: "exact", head: true }).eq("channel_id", profile.id);
+    const subscribers = countResult.count || 0;
+    let subscribed = false;
+    if (state.user && state.user.id !== profile.id) {
+      const sub = await state.db.from("subscriptions").select("channel_id").eq("subscriber_id", state.user.id).eq("channel_id", profile.id).maybeSingle();
+      subscribed = !!sub.data;
+    }
+    const content = '<div class="channel-banner"></div><div class="channel-identity">' + avatar(profile) +
+      '<div><h1>' + esc(profile.display_name || profile.username) + '</h1><p>@' + esc(profile.username) + ' · ' + subscribers.toLocaleString() + ' subscribers · ' + videos.length + ' videos</p></div>' +
+      (state.user && state.user.id !== profile.id ? '<button class="subscribe-button ' + (subscribed ? "subscribed" : "") + '" data-action="subscribe" data-channel="' + esc(profile.id) + '">' + (subscribed ? "Subscribed" : "Subscribe") + '</button>' : '') +
+      '</div><div class="channel-tabs"><button class="channel-tab active">Videos</button><button class="channel-tab">About</button></div>' +
+      (videos.length ? '<div class="video-grid">' + videos.map(videoCard).join("") + '</div>' : emptyState("No videos yet", "This channel hasn't published any public videos."));
+    shell(content);
+  }
+
+  async function renderStudio() {
+    if (!state.user) { navigate("/signin"); return; }
+    const result = await state.db.from("videos")
+      .select("id,title,thumbnail_path,visibility,status,view_count,created_at")
+      .eq("user_id", state.user.id).order("created_at", { ascending: false });
+    if (result.error) {
+      shell(emptyState("Couldn't load Studio", esc(result.error.message)));
+      return;
+    }
+    const videos = result.data || [];
+    const totalViews = videos.reduce(function (sum, v) { return sum + Number(v.view_count || 0); }, 0);
+    const rows = videos.map(function (v) {
+      const url = v.thumbnail_path ? thumbnailUrl(v) : "";
+      return '<tr><td><div class="studio-video">' +
+        (url ? '<img src="' + esc(url) + '" alt="">' : '<div class="video-thumb-placeholder">' + icon("play", 20) + '</div>') +
+        '<div><strong>' + esc(v.title) + '</strong><small class="video-channel">' + timeAgo(v.created_at) + '</small></div></div></td>' +
+        '<td><span class="badge">' + esc(v.visibility) + '</span></td><td>' + formatViews(v.view_count) + '</td>' +
+        '<td><button class="secondary-button" data-action="delete-video" data-video="' + esc(v.id) + '">Delete</button></td></tr>';
+    }).join("");
+    const content = '<div class="studio-layout"><div class="studio-top"><h1>Channel content</h1><a class="primary-button" href="/upload" data-link>Upload videos</a></div>' +
+      '<div class="studio-stats"><div class="stat-box"><span>Videos</span><strong>' + videos.length + '</strong></div>' +
+      '<div class="stat-box"><span>Total views</span><strong>' + totalViews.toLocaleString() + '</strong></div>' +
+      '<div class="stat-box"><span>Public videos</span><strong>' + videos.filter(function (v) { return v.visibility === "public"; }).length + '</strong></div></div>' +
+      '<h2 class="section-title">Videos</h2>' +
+      (videos.length ? '<div style="overflow-x:auto"><table class="studio-table"><thead><tr><th>Video</th><th>Visibility</th><th>Views</th><th></th></tr></thead><tbody>' + rows + '</tbody></table></div>' :
+        emptyState("No uploads yet", "Videos you upload will appear here.", '<a class="primary-button" href="/upload" data-link>Upload your first video</a>')) +
+      '</div>';
+    shell(content);
+  }
+
+  async function renderLibrary() {
+    const path = location.pathname;
+    let videos = [];
+    let title = "Your videos";
+    let ids = [];
+    if (!state.user && path === "/feed/subscriptions") { navigate("/signin"); return; }
+    if (path === "/feed/history") {
+      title = "Watch history";
+      try { ids = JSON.parse(localStorage.getItem("bt-history") || "[]"); } catch (e) { ids = []; }
+    } else if (path === "/feed/watch-later") {
+      title = "Watch later";
+      try { ids = JSON.parse(localStorage.getItem("bt-watch-later") || "[]"); } catch (e) { ids = []; }
+    } else if (path === "/feed/liked") {
+      title = "Liked videos";
+      if (!state.user) { navigate("/signin"); return; }
+      const likes = await state.db.from("likes").select("video_id").eq("user_id", state.user.id).order("created_at", { ascending: false });
+      ids = (likes.data || []).map(function (x) { return x.video_id; });
+    } else if (path === "/feed/subscriptions") {
+      title = "Subscriptions";
+      const subs = await state.db.from("subscriptions").select("channel_id").eq("subscriber_id", state.user.id);
+      const channels = (subs.data || []).map(function (x) { return x.channel_id; });
+      if (channels.length) {
+        const res = await state.db.from("videos").select("id,user_id,title,description,thumbnail_path,duration,view_count,created_at,published_at,profiles(username,display_name,avatar_url)")
+          .eq("status", "published").eq("visibility", "public").in("user_id", channels).order("published_at", { ascending: false }).limit(50);
+        videos = res.data || [];
+      }
+      shell('<div class="page-heading"><h1>' + title + '</h1></div>' + (videos.length ? '<div class="video-grid">' + videos.map(videoCard).join("") + '</div>' : emptyState("No subscription videos", "New videos from channels you subscribe to will appear here.")));
+      return;
+    }
+    if (ids.length) {
+      const res = await state.db.from("videos").select("id,user_id,title,description,thumbnail_path,duration,view_count,created_at,published_at,profiles(username,display_name,avatar_url)")
+        .in("id", ids).eq("status", "published").order("published_at", { ascending: false });
+      videos = res.data || [];
+      const map = new Map(videos.map(function (v) { return [v.id, v]; }));
+      videos = ids.map(function (id) { return map.get(id); }).filter(Boolean);
+    }
+    shell('<div class="page-heading"><h1>' + title + '</h1></div>' + (videos.length ? '<div class="video-grid">' + videos.map(videoCard).join("") + '</div>' : emptyState("Nothing here yet", "Videos you watch or save will show up here.")));
+  }
+
+  async function renderAuth() {
+    const signup = location.pathname === "/signup";
+    const content = '<div class="auth-page">' + brand() +
+      '<h1>' + (signup ? "Create your account" : "Sign in") + '</h1>' +
+      '<p>' + (signup ? "Join Bingus Tube to upload videos, subscribe to channels, and join the conversation." : "Use your Bingus Tube account to continue.") + '</p>' +
+      '<form data-form="auth" data-mode="' + (signup ? "signup" : "signin") + '">' +
+      (signup ? '<div class="field"><label for="auth-display">Display name</label><input id="auth-display" name="display_name" maxlength="40" required></div><div class="field"><label for="auth-username">Username</label><input id="auth-username" name="username" minlength="3" maxlength="24" pattern="[A-Za-z0-9_]+" required></div>' : '') +
+      '<div class="field"><label for="auth-email">Email</label><input id="auth-email" name="email" type="email" autocomplete="email" required></div>' +
+      '<div class="field"><label for="auth-password">Password</label><input id="auth-password" name="password" type="password" minlength="6" autocomplete="' + (signup ? "new-password" : "current-password") + '" required></div>' +
+      '<div id="auth-message" aria-live="polite"></div><button class="primary-button" type="submit" style="width:100%;margin-top:8px">' + (signup ? "Create account" : "Sign in") + '</button></form>' +
+      '<p style="margin-top:22px">' + (signup ? 'Already have an account? <a href="/signin" data-link style="color:#3ea6ff">Sign in</a>' : 'New to Bingus Tube? <a href="/signup" data-link style="color:#3ea6ff">Create an account</a>') + '</p></div>';
+    shell(content);
+  }
+
+  async function renderUpload() {
+    if (!state.user) { navigate("/signin"); return; }
+    const content = '<div class="upload-page"><div class="page-heading"><h1>Upload videos</h1></div>' +
+      '<form data-form="upload" id="upload-form">' +
+      '<div class="upload-drop" id="upload-drop"><div>' + icon("upload", 38) +
+      '<h2>Drag and drop video files to upload</h2><p>Your videos will be uploaded directly to Supabase Storage.</p>' +
+      '<button type="button" class="secondary-button" data-action="pick-video">Select files</button><div class="file-name" id="video-file-name">No video selected</div>' +
+      '<input class="hidden" type="file" name="video" id="video-file" accept="video/*" required></div></div>' +
+      '<div class="field"><label for="upload-title">Title (required)</label><input id="upload-title" name="title" maxlength="100" required placeholder="Add a title that describes your video"></div>' +
+      '<div class="field"><label for="upload-description">Description</label><textarea id="upload-description" name="description" maxlength="5000" placeholder="Tell viewers about your video"></textarea></div>' +
+      '<div class="field"><label for="upload-thumbnail">Thumbnail (optional)</label><input id="upload-thumbnail" name="thumbnail" type="file" accept="image/png,image/jpeg,image/webp"></div>' +
+      '<div class="field"><label for="upload-category">Category</label><select id="upload-category" name="category"><option>Gaming</option><option>Music</option><option>People & Blogs</option><option>Entertainment</option><option>Education</option><option>Science & Technology</option><option>Sports</option><option>News & Politics</option><option>Comedy</option><option>Film & Animation</option></select></div>' +
+      '<div class="field"><label for="upload-visibility">Visibility</label><select id="upload-visibility" name="visibility"><option value="public">Public</option><option value="unlisted">Unlisted</option><option value="private">Private</option></select></div>' +
+      '<div class="notice">Large videos use resumable uploads. Upload limits still depend on the maximum file size configured in your Supabase project.</div>' +
+      '<div id="upload-status" class="video-channel" aria-live="polite"></div><div class="progress-track"><div id="upload-progress" class="progress-fill"></div></div>' +
+      '<button class="primary-button" id="upload-submit" type="submit">Upload</button></form></div>';
+    shell(content);
+  }
+
+  async function renderShorts() {
+    shell(emptyState("Shorts are coming later", "The first version focuses on normal video uploads, channels, and watch pages."));
+  }
+
+  async function render() {
+    if (!state.db) return;
+    const path = location.pathname;
+    try {
+      if (path === "/watch") return await renderWatch();
+      if (path.startsWith("/@")) return await renderChannel();
+      if (path === "/results") return await renderSearch();
+      if (path === "/signin" || path === "/signup") return await renderAuth();
+      if (path === "/upload") return await renderUpload();
+      if (path === "/studio") return await renderStudio();
+      if (path === "/shorts") return await renderShorts();
+      if (path.startsWith("/feed/")) return await renderLibrary();
+      return await renderHome();
+    } catch (error) {
+      console.error("Page render failed", error);
+      shell(emptyState("Something went wrong", esc(error.message || "Please refresh and try again.")));
+    }
+  }
+
+  function navigate(url) {
+    history.pushState({}, "", url);
+    window.scrollTo(0, 0);
+    render();
+  }
+
+  async function uploadTus(file, path, onProgress) {
+    if (!window.tus || !window.tus.Upload) throw new Error("The resumable upload library did not load. Refresh the page and try again.");
+    const sessionResult = await state.db.auth.getSession();
+    const session = sessionResult.data.session;
+    if (!session) throw new Error("Your session expired. Sign in again before uploading.");
+    let projectId = "";
+    try { projectId = new URL(state.config.url).hostname.split(".")[0]; } catch (e) { /* checked below */ }
+    const endpoint = state.config.storageHost
+      ? state.config.storageHost.replace(/\/$/, "") + "/storage/v1/upload/resumable"
+      : "https://" + projectId + ".storage.supabase.co/storage/v1/upload/resumable";
+    if (!projectId && !state.config.storageHost) throw new Error("Couldn't determine the Supabase Storage upload host from SUPABASE_URL.");
+
+    return new Promise(function (resolve, reject) {
+      const upload = new window.tus.Upload(file, {
+        endpoint: endpoint,
+        retryDelays: [0, 3000, 5000, 10000, 20000],
+        headers: {
+          authorization: "Bearer " + session.access_token,
+          apikey: state.config.anonKey,
+          "x-upsert": "false"
+        },
+        metadata: {
+          bucketName: "videos",
+          objectName: path,
+          contentType: file.type || "application/octet-stream",
+          cacheControl: "3600"
+        },
+        chunkSize: 6 * 1024 * 1024,
+        uploadDataDuringCreation: true,
+        removeFingerprintOnSuccess: true,
+        onError: function (error) { reject(error); },
+        onProgress: function (uploaded, total) {
+          if (onProgress) onProgress(total ? Math.round((uploaded / total) * 100) : 0);
+        },
+        onSuccess: function () { if (onProgress) onProgress(100); resolve(); }
+      });
+      upload.findPreviousUploads().then(function (previous) {
+        if (previous.length) upload.resumeFromPreviousUpload(previous[0]);
+        upload.start();
+      }).catch(reject);
+    });
+  }
+
+  function videoDuration(file) {
+    return new Promise(function (resolve) {
+      const url = URL.createObjectURL(file);
+      const probe = document.createElement("video");
+      probe.preload = "metadata";
+      probe.onloadedmetadata = function () {
+        const duration = Number.isFinite(probe.duration) ? probe.duration : 0;
+        URL.revokeObjectURL(url);
+        resolve(duration);
+      };
+      probe.onerror = function () { URL.revokeObjectURL(url); resolve(0); };
+      probe.src = url;
+    });
+  }
+
+  async function handleUpload(form) {
+    if (!state.user) { navigate("/signin"); return; }
+    const file = form.elements.video.files[0];
+    const title = form.elements.title.value.trim();
+    if (!file) { toast("Choose a video file first."); return; }
+    if (!file.type.startsWith("video/")) { toast("Choose a supported video file."); return; }
+    if (!title) { toast("Add a video title."); return; }
+
+    const button = document.getElementById("upload-submit");
+    const status = document.getElementById("upload-status");
+    const progress = document.getElementById("upload-progress");
+    button.disabled = true;
+    button.textContent = "Uploading…";
+    status.textContent = "Preparing your upload…";
+    const userId = state.user.id;
+    const extension = (file.name.split(".").pop() || "mp4").toLowerCase().replace(/[^a-z0-9]/g, "") || "mp4";
+    const resumeKey = "bt-upload-path:" + userId + ":" + file.name + ":" + file.size + ":" + file.lastModified;
+    let videoPath = localStorage.getItem(resumeKey);
+    if (!videoPath) {
+      videoPath = userId + "/" + crypto.randomUUID() + "." + extension;
+      localStorage.setItem(resumeKey, videoPath);
+    }
+    const thumbFile = form.elements.thumbnail.files[0];
+    let thumbPath = null;
+    try {
+      if (thumbFile) {
+        const thumbExt = (thumbFile.type.split("/")[1] || "jpg").replace("jpeg", "jpg");
+        thumbPath = userId + "/" + crypto.randomUUID() + "." + thumbExt;
+        const thumbResult = await state.db.storage.from("video-thumbnails").upload(thumbPath, thumbFile, {
+          cacheControl: "3600",
+          upsert: false,
+          contentType: thumbFile.type
+        });
+        if (thumbResult.error) throw thumbResult.error;
+      }
+      const duration = await videoDuration(file);
+      status.textContent = "Uploading video… 0%";
+      await uploadTus(file, videoPath, function (percent) {
+        if (progress) progress.style.width = percent + "%";
+        if (status) status.textContent = "Uploading video… " + percent + "%";
+      });
+      status.textContent = "Saving video details…";
+      const insert = await state.db.from("videos").insert({
+        user_id: userId,
+        title: title,
+        description: form.elements.description.value.trim(),
+        video_path: videoPath,
+        thumbnail_path: thumbPath,
+        duration: duration,
+        category: form.elements.category.value,
+        visibility: form.elements.visibility.value,
+        status: "published"
+      }).select("id").single();
+      if (insert.error) throw insert.error;
+      localStorage.removeItem(resumeKey);
+      toast("Your video was uploaded.");
+      navigate("/watch?v=" + encodeURIComponent(insert.data.id));
+    } catch (error) {
+      console.error("Upload failed", error);
+      status.textContent = error.message || "Upload failed. Your resumable upload can be retried with the same file.";
+      status.className = "form-error";
+      button.disabled = false;
+      button.textContent = "Retry upload";
+      if (thumbPath) await state.db.storage.from("video-thumbnails").remove([thumbPath]).catch(function () {});
+      throw error;
+    }
+  }
+
+  async function handleAuth(form) {
+    const mode = form.dataset.mode;
+    const message = document.getElementById("auth-message");
+    const data = new FormData(form);
+    const email = String(data.get("email") || "").trim();
+    const password = String(data.get("password") || "");
+    message.className = "";
+    message.textContent = "Please wait…";
+    const submit = form.querySelector('button[type="submit"]');
+    submit.disabled = true;
+    try {
+      let result;
+      if (mode === "signup") {
+        const username = String(data.get("username") || "").toLowerCase().trim();
+        if (!/^[a-z0-9_]{3,24}$/.test(username)) throw new Error("Username must be 3–24 letters, numbers, or underscores.");
+        result = await state.db.auth.signUp({
+          email: email,
+          password: password,
+          options: { data: { username: username, display_name: String(data.get("display_name") || username).trim() } }
+        });
+        if (result.error) throw result.error;
+        if (!result.data.session) {
+          message.className = "form-success";
+          message.textContent = "Account created. Check your email to confirm your address, then sign in.";
+          submit.disabled = false;
+          return;
+        }
+      } else {
+        result = await state.db.auth.signInWithPassword({ email: email, password: password });
+        if (result.error) throw result.error;
+      }
+      state.session = result.data.session;
+      state.user = result.data.user;
+      await loadOwnProfile();
+      navigate("/");
+    } catch (error) {
+      message.className = "form-error";
+      message.textContent = error.message || "Couldn't sign in.";
+      submit.disabled = false;
+    }
+  }
+
+  async function handleComment(form) {
+    if (!state.user) { navigate("/signin"); return; }
+    const content = form.elements.content.value.trim();
+    const videoId = form.elements.video_id.value;
+    if (!content) return;
+    const result = await state.db.from("comments").insert({
+      video_id: videoId,
+      user_id: state.user.id,
+      content: content
+    });
+    if (result.error) { toast(result.error.message); return; }
+    render();
+  }
+
+  async function toggleLike(videoId) {
+    if (!state.user) { navigate("/signin"); return; }
+    const existing = await state.db.from("likes").select("video_id").eq("video_id", videoId).eq("user_id", state.user.id).maybeSingle();
+    if (existing.data) {
+      const result = await state.db.from("likes").delete().eq("video_id", videoId).eq("user_id", state.user.id);
+      if (result.error) toast(result.error.message);
+    } else {
+      const result = await state.db.from("likes").insert({ video_id: videoId, user_id: state.user.id });
+      if (result.error) toast(result.error.message);
+    }
+    render();
+  }
+
+  async function toggleSubscription(channelId) {
+    if (!state.user) { navigate("/signin"); return; }
+    if (!channelId || channelId === state.user.id) return;
+    const existing = await state.db.from("subscriptions").select("channel_id").eq("subscriber_id", state.user.id).eq("channel_id", channelId).maybeSingle();
+    const result = existing.data
+      ? await state.db.from("subscriptions").delete().eq("subscriber_id", state.user.id).eq("channel_id", channelId)
+      : await state.db.from("subscriptions").insert({ subscriber_id: state.user.id, channel_id: channelId });
+    if (result.error) toast(result.error.message);
+    render();
+  }
+
+  async function deleteVideo(id) {
+    if (!state.user || !confirm("Delete this video? This cannot be undone.")) return;
+    const found = await state.db.from("videos").select("video_path,thumbnail_path").eq("id", id).eq("user_id", state.user.id).maybeSingle();
+    if (found.error || !found.data) { toast("Couldn't find that video."); return; }
+    const removals = [state.db.storage.from("videos").remove([found.data.video_path])];
+    if (found.data.thumbnail_path) removals.push(state.db.storage.from("video-thumbnails").remove([found.data.thumbnail_path]));
+    await Promise.all(removals);
+    const removed = await state.db.from("videos").delete().eq("id", id).eq("user_id", state.user.id);
+    if (removed.error) { toast(removed.error.message); return; }
+    toast("Video deleted.");
+    renderStudio();
+  }
+
+  function addToList(key, id) {
+    let values = [];
+    try { values = JSON.parse(localStorage.getItem(key) || "[]"); } catch (e) { values = []; }
+    values = values.filter(function (value) { return value !== id; });
+    values.unshift(id);
+    localStorage.setItem(key, JSON.stringify(values.slice(0, 100)));
+  }
+
+  async function loadOwnProfile() {
+    state.profile = null;
+    if (!state.user || !state.db) return;
+    const result = await state.db.from("profiles").select("*").eq("id", state.user.id).maybeSingle();
+    if (result.data) state.profile = result.data;
+  }
+
+  async function boot() {
+    try {
+      const response = await fetch("/api/config", { cache: "no-store" });
+      const config = await response.json();
+      if (!response.ok || !config.configured) {
+        app.innerHTML = '<div class="auth-page"><div class="brand-mark"><span></span></div><h1>Bingus Tube needs Supabase configuration</h1><p>Add <code>SUPABASE_URL</code> and <code>SUPABASE_PUBLISHABLE_KEY</code> in Cloudflare Pages → Settings → Variables and Secrets, then redeploy.</p></div>';
+        return;
+      }
+      if (!window.supabase || !window.supabase.createClient) throw new Error("Supabase JS did not load. Check your connection and refresh.");
+      state.config = config;
+      state.db = window.supabase.createClient(config.url, config.anonKey, {
+        auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true }
+      });
+      const current = await state.db.auth.getSession();
+      state.session = current.data.session;
+      state.user = state.session ? state.session.user : null;
+      await loadOwnProfile();
+      state.db.auth.onAuthStateChange(function (_event, session) {
+        state.session = session;
+        state.user = session ? session.user : null;
+        setTimeout(async function () {
+          await loadOwnProfile();
+          await render();
+        }, 0);
+      });
+      await render();
+    } catch (error) {
+      console.error(error);
+      app.innerHTML = '<div class="auth-page"><div class="brand-mark"><span></span></div><h1>Couldn't start Bingus Tube</h1><p>' + esc(error.message || "Unknown configuration error") + '</p><button class="primary-button" onclick="location.reload()">Try again</button></div>';
+    }
+  }
+
+  document.addEventListener("click", async function (event) {
+    const link = event.target.closest("a[data-link]");
+    if (link) {
+      event.preventDefault();
+      navigate(link.getAttribute("href"));
+      return;
+    }
+    const button = event.target.closest("[data-action]");
+    if (!button) return;
+    const action = button.dataset.action;
+    if (action === "sidebar-toggle") {
+      const shellNode = document.getElementById("shell");
+      if (window.innerWidth <= 600) shellNode.classList.toggle("mobile-nav-open");
+      else {
+        state.sidebarCollapsed = !state.sidebarCollapsed;
+        localStorage.setItem("bt-sidebar-collapsed", state.sidebarCollapsed ? "1" : "0");
+        shellNode.classList.toggle("collapsed", state.sidebarCollapsed);
+      }
+    } else if (action === "profile-toggle") {
+      document.getElementById("profile-menu").classList.toggle("open");
+    } else if (action === "logout") {
+      await state.db.auth.signOut();
+      state.session = null; state.user = null; state.profile = null;
+      navigate("/");
+    } else if (action === "pick-video") {
+      document.getElementById("video-file").click();
+    } else if (action === "like") {
+      await toggleLike(button.dataset.video);
+    } else if (action === "subscribe") {
+      await toggleSubscription(button.dataset.channel);
+    } else if (action === "watch-later") {
+      addToList("bt-watch-later", button.dataset.video);
+      toast("Saved to Watch later.");
+    } else if (action === "share") {
+      const url = button.dataset.url || location.href;
+      try {
+        if (navigator.share) await navigator.share({ title: document.title, url: url });
+        else { await navigator.clipboard.writeText(url); toast("Link copied."); }
+      } catch (e) { if (e.name !== "AbortError") toast("Couldn't share this link."); }
+    } else if (action === "delete-video") {
+      await deleteVideo(button.dataset.video);
+    }
+  });
+
+  document.addEventListener("submit", async function (event) {
+    const form = event.target.closest("form[data-form]");
+    if (!form) return;
+    event.preventDefault();
+    if (form.dataset.form === "search") {
+      const term = form.elements.q.value.trim();
+      navigate("/results?search_query=" + encodeURIComponent(term));
+    } else if (form.dataset.form === "auth") {
+      await handleAuth(form);
+    } else if (form.dataset.form === "comment") {
+      await handleComment(form);
+    } else if (form.dataset.form === "upload") {
+      await handleUpload(form).catch(function () {});
+    }
+  });
+
+  document.addEventListener("change", function (event) {
+    if (event.target && event.target.id === "video-file") {
+      const file = event.target.files[0];
+      const name = document.getElementById("video-file-name");
+      const title = document.getElementById("upload-title");
+      if (name) name.textContent = file ? file.name + " · " + (file.size / (1024 * 1024)).toFixed(1) + " MB" : "No video selected";
+      if (file && title && !title.value) title.value = file.name.replace(/\.[^.]+$/, "");
+    }
+  });
+
+  document.addEventListener("dragover", function (event) {
+    const drop = event.target.closest("#upload-drop");
+    if (drop) { event.preventDefault(); drop.classList.add("dragging"); }
+  });
+  document.addEventListener("dragleave", function (event) {
+    const drop = event.target.closest("#upload-drop");
+    if (drop) drop.classList.remove("dragging");
+  });
+  document.addEventListener("drop", function (event) {
+    const drop = event.target.closest("#upload-drop");
+    if (!drop) return;
+    event.preventDefault();
+    drop.classList.remove("dragging");
+    const file = Array.from(event.dataTransfer.files || []).find(function (f) { return f.type.startsWith("video/"); });
+    if (!file) { toast("Drop a video file."); return; }
+    const input = document.getElementById("video-file");
+    const transfer = new DataTransfer();
+    transfer.items.add(file);
+    input.files = transfer.files;
+    input.dispatchEvent(new Event("change", { bubbles: true }));
+  });
+
+  window.addEventListener("popstate", render);
+  boot();
+})();

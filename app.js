@@ -417,7 +417,7 @@
       (signup ? '<div class="field"><label for="auth-display">Display name</label><input id="auth-display" name="display_name" maxlength="40" required></div><div class="field"><label for="auth-username">Username</label><input id="auth-username" name="username" minlength="3" maxlength="24" pattern="[A-Za-z0-9_]+" required></div>' : '') +
       '<div class="field"><label for="auth-email">Email</label><input id="auth-email" name="email" type="email" autocomplete="email" required></div>' +
       '<div class="field"><label for="auth-password">Password</label><input id="auth-password" name="password" type="password" minlength="6" autocomplete="' + (signup ? "new-password" : "current-password") + '" required></div>' +
-      '<div id="auth-message" aria-live="polite"></div><button class="primary-button" type="submit" style="width:100%;margin-top:8px">' + (signup ? "Create account" : "Sign in") + '</button>' + (!signup ? '<button class="secondary-button" type="button" data-action="forgot-password" style="width:100%;margin-top:10px">Forgot password?</button><button class="secondary-button" type="button" data-action="resend-verification" style="width:100%;margin-top:8px">Resend verification email</button>' : '') + '</form>' +
+      '<div id="auth-message" aria-live="polite"></div><button class="primary-button" type="submit" style="width:100%;margin-top:8px">' + (signup ? "Create account" : "Sign in") + '</button>' + (!signup ? '<button class="secondary-button" type="button" data-action="forgot-password" style="width:100%;margin-top:10px">Forgot password?</button>' : '') + '</form>' +
       '<p style="margin-top:22px">' + (signup ? 'Already have an account? <a href="/signin" data-link style="color:#3ea6ff">Sign in</a>' : 'New to Bingus Tube? <a href="/signup" data-link style="color:#3ea6ff">Create an account</a>') + '</p></div>';
     shell(content);
   }
@@ -641,7 +641,7 @@
         if (result.error) throw result.error;
         if (!result.data.session) {
           message.className = "form-success";
-          message.innerHTML = "Account created. Check your email to confirm your address. If the link is outdated, <button type=\"button\" class=\"secondary-button\" data-action=\"resend-verification\" data-email=\"" + esc(email) + "\">Resend verification email</button>.";
+          message.textContent = "Account created, but Supabase still requires email confirmation. Turn off Confirm email in Supabase Authentication settings to allow password-only sign-in.";
           submit.disabled = false;
           return;
         }
@@ -840,34 +840,6 @@
         message.textContent = "Password reset email sent. Open the link in your email to choose a new password.";
         button.disabled = false;
         button.textContent = "Forgot password?";
-      }
-    } else if (action === "resend-verification") {
-      const email = button.dataset.email || (document.getElementById("auth-email") ? document.getElementById("auth-email").value.trim() : "");
-      if (!email) {
-        const message = document.getElementById("auth-message");
-        if (message) { message.className = "form-error"; message.textContent = "Enter your email address first."; }
-        return;
-      }
-      button.disabled = true;
-      button.textContent = "Sending…";
-      const result = await state.db.auth.resend({
-        type: "signup",
-        email: email,
-        options: { emailRedirectTo: new URL("/", window.location.href).toString() }
-      });
-      const message = document.getElementById("auth-message");
-      if (result.error) {
-        if (message) {
-          message.className = "form-error";
-          message.textContent = result.error.message;
-        }
-        button.disabled = false;
-        button.textContent = "Resend verification email";
-      } else {
-        if (message) {
-          message.className = "form-success";
-          message.textContent = "A new verification email has been sent to " + email + ".";
-        }
       }
     } else if (action === "pick-video") {
       document.getElementById("video-file").click();

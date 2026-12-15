@@ -417,7 +417,7 @@
       (signup ? '<div class="field"><label for="auth-display">Display name</label><input id="auth-display" name="display_name" maxlength="40" required></div><div class="field"><label for="auth-username">Username</label><input id="auth-username" name="username" minlength="3" maxlength="24" pattern="[A-Za-z0-9_]+" required></div>' : '') +
       '<div class="field"><label for="auth-email">Email</label><input id="auth-email" name="email" type="email" autocomplete="email" required></div>' +
       '<div class="field"><label for="auth-password">Password</label><input id="auth-password" name="password" type="password" minlength="6" autocomplete="' + (signup ? "new-password" : "current-password") + '" required></div>' +
-      '<div id="auth-message" aria-live="polite"></div><button class="primary-button" type="submit" style="width:100%;margin-top:8px">' + (signup ? "Create account" : "Sign in") + '</button></form>' +
+      '<div id="auth-message" aria-live="polite"></div><button class="primary-button" type="submit" style="width:100%;margin-top:8px">' + (signup ? "Create account" : "Sign in") + '</button>' + (!signup ? '<button class="secondary-button" type="button" data-action="resend-verification" style="width:100%;margin-top:10px">Resend verification email</button>' : '') + '</form>' +
       '<p style="margin-top:22px">' + (signup ? 'Already have an account? <a href="/signin" data-link style="color:#3ea6ff">Sign in</a>' : 'New to Bingus Tube? <a href="/signup" data-link style="color:#3ea6ff">Create an account</a>') + '</p></div>';
     shell(content);
   }
@@ -770,9 +770,8 @@
       state.session = null; state.user = null; state.profile = null;
       navigate("/");
     } else if (action === "resend-verification") {
-      const email = button.dataset.email || "";
-      button.disabled = true;
-      button.textContent = "Sending…";
+      const email = button.dataset.email || (document.getElementById("auth-email") ? document.getElementById("auth-email").value.trim() : "");
+      if (!email) {\n        const message = document.getElementById("auth-message");\n        if (message) { message.className = "form-error"; message.textContent = "Enter your email address first."; }\n        return;\n      }\n      button.disabled = true;\n      button.textContent = "Sending…";
       const result = await state.db.auth.resend({
         type: "signup",
         email: email,

@@ -417,8 +417,20 @@
       (signup ? '<div class="field"><label for="auth-display">Display name</label><input id="auth-display" name="display_name" maxlength="40" required></div><div class="field"><label for="auth-username">Username</label><input id="auth-username" name="username" minlength="3" maxlength="24" pattern="[A-Za-z0-9_]+" required></div>' : '') +
       '<div class="field"><label for="auth-email">Email</label><input id="auth-email" name="email" type="email" autocomplete="email" required></div>' +
       '<div class="field"><label for="auth-password">Password</label><input id="auth-password" name="password" type="password" minlength="6" autocomplete="' + (signup ? "new-password" : "current-password") + '" required></div>' +
-      '<div id="auth-message" aria-live="polite"></div><button class="primary-button" type="submit" style="width:100%;margin-top:8px">' + (signup ? "Create account" : "Sign in") + '</button>' + (!signup ? '<button class="secondary-button" type="button" data-action="resend-verification" style="width:100%;margin-top:10px">Resend verification email</button>' : '') + '</form>' +
+      '<div id="auth-message" aria-live="polite"></div><button class="primary-button" type="submit" style="width:100%;margin-top:8px">' + (signup ? "Create account" : "Sign in") + '</button>' + (!signup ? '<button class="secondary-button" type="button" data-action="forgot-password" style="width:100%;margin-top:10px">Forgot password?</button><button class="secondary-button" type="button" data-action="resend-verification" style="width:100%;margin-top:8px">Resend verification email</button>' : '') + '</form>' +
       '<p style="margin-top:22px">' + (signup ? 'Already have an account? <a href="/signin" data-link style="color:#3ea6ff">Sign in</a>' : 'New to Bingus Tube? <a href="/signup" data-link style="color:#3ea6ff">Create an account</a>') + '</p></div>';
+    shell(content);
+  }
+
+  async function renderPasswordReset() {
+    const content = '<div class="auth-page">' + brand() +
+      '<h1>Choose a new password</h1>' +
+      '<p>Enter a new password for your Bingus Tube account.</p>' +
+      '<form data-form="password-reset">' +
+      '<div class="field"><label for="reset-password">New password</label><input id="reset-password" name="password" type="password" minlength="6" autocomplete="new-password" required></div>' +
+      '<div id="auth-message" aria-live="polite"></div>' +
+      '<button class="primary-button" type="submit" style="width:100%">Save new password</button>' +
+      '</form></div>';
     shell(content);
   }
 
@@ -453,6 +465,7 @@
       if (path.startsWith("/@")) return await renderChannel();
       if (path === "/results") return await renderSearch();
       if (path === "/signin" || path === "/signup") return await renderAuth();
+      if (path === "/reset-password") return await renderPasswordReset();
       if (path === "/upload") return await renderUpload();
       if (path === "/studio") return await renderStudio();
       if (path === "/shorts") return await renderShorts();
@@ -647,6 +660,30 @@
     }
   }
 
+  async function handlePasswordReset(form) {
+    const message = document.getElementById("auth-message");
+    const submit = form.querySelector('button[type="submit"]');
+    const password = form.elements.password.value;
+    if (password.length < 6) {
+      message.className = "form-error";
+      message.textContent = "Use a password with at least 6 characters.";
+      return;
+    }
+    submit.disabled = true;
+    message.className = "";
+    message.textContent = "Updating password…";
+    const result = await state.db.auth.updateUser({ password: password });
+    if (result.error) {
+      message.className = "form-error";
+      message.textContent = result.error.message;
+      submit.disabled = false;
+      return;
+    }
+    message.className = "form-success";
+    message.textContent = "Password updated. You are now signed in.";
+    setTimeout(function () { navigate("/"); }, 900);
+  }
+
   async function handleComment(form) {
     if (!state.user) { navigate("/signin"); return; }
     const content = form.elements.content.value.trim();
@@ -730,12 +767,16 @@
       state.session = current.data.session;
       state.user = state.session ? state.session.user : null;
       await loadOwnProfile();
-      state.db.auth.onAuthStateChange(function (_event, session) {
+      state.db.auth.onAuthStateChange(function (event, session) {
         state.session = session;
         state.user = session ? session.user : null;
         setTimeout(async function () {
           await loadOwnProfile();
-          await render();
+          if (event === "PASSWORD_RECOVERY") {
+            navigate("/reset-password");
+          } else {
+            await render();
+          }
         }, 0);
       });
       await render();
@@ -769,6 +810,35 @@
       await state.db.auth.signOut();
       state.session = null; state.user = null; state.profile = null;
       navigate("/");
+    } else if (action === "forgot-password") {
+      const emailField = document.getElementById("auth-email");
+      const email = emailField ? emailField.value.trim() : "";
+      const message = document.getElementById("auth-message");
+      if (!email) {
+        if (message) {
+          message.className = "form-error";
+          message.textContent = "Enter your email address first.";
+        }
+        return;
+      }
+      button.disabled = true;
+      button.textContent = "Sending…";
+      const result = await state.db.auth.resetPasswordForEmail(email, {
+        redirectTo: new URL("/reset-password", window.location.href).toString()
+      });
+      if (result.error) {
+        if (message) {
+          message.className = "form-error";
+          message.textContent = result.error.message;
+        }
+        button.disabled = false;
+        button.textContent = "Forgot password?";
+      } else if (message) {
+        message.className = "form-success";
+        message.textContent = "Password reset email sent. Open the link in your email to choose a new password.";
+        button.disabled = false;
+        button.textContent = "Forgot password?";
+      }
     } else if (action === "resend-verification") {
       const email = button.dataset.email || (document.getElementById("auth-email") ? document.getElementById("auth-email").value.trim() : "");
       if (!email) {
@@ -828,6 +898,8 @@
       await handleAuth(form);
     } else if (form.dataset.form === "comment") {
       await handleComment(form);
+    } else if (form.dataset.form === "password-reset") {
+      await handlePasswordReset(form);
     } else if (form.dataset.form === "upload") {
       await handleUpload(form).catch(function () {});
     }

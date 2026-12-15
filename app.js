@@ -56,7 +56,7 @@
   }
 
   function brand() {
-    return '<a class="brand" href="/" data-link><span class="brand-mark"><span></span></span><span>Bingus Tube</span><sup>RO</sup></a>';
+    return '<a class="brand" href="/" data-link><span class="brand-mark"><span></span></span><span>Bingus Tube</span></a>';
   }
 
   function navItem(path, label, name, active) {

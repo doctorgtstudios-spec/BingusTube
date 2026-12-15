@@ -6,7 +6,7 @@ export async function onRequestGet({ env }) {
   if (!url || !anonKey) {
     return new Response(JSON.stringify({
       configured: false,
-      message: "Add SUPABASE_URL and SUPABASE_PUBLISHABLE_KEY to the Cloudflare Pages environment variables."
+      message: "Add SUPABASE_URL (or NEXT_PUBLIC_SUPABASE_URL) and SUPABASE_PUBLISHABLE_KEY (or NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY) to Cloudflare Pages environment variables."
     }), {
       status: 503,
       headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" }

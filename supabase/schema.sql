@@ -20,6 +20,7 @@ create table if not exists public.videos (
   video_path text not null unique,
   thumbnail_path text,
   duration numeric(10,2) not null default 0,
+  is_short boolean not null default false,
   category text not null default 'People & Blogs',
   visibility text not null default 'public' check (visibility in ('public', 'unlisted', 'private')),
   status text not null default 'published' check (status in ('draft', 'published')),
@@ -30,6 +31,7 @@ create table if not exists public.videos (
 
 create index if not exists videos_feed_idx on public.videos (visibility, status, created_at desc);
 create index if not exists videos_user_idx on public.videos (user_id, created_at desc);
+create index if not exists videos_shorts_feed_idx on public.videos (published_at desc) where is_short = true and status = 'published' and visibility = 'public';
 create index if not exists videos_title_search_idx on public.videos using gin (to_tsvector('simple', title));
 
 create table if not exists public.comments (

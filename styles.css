@@ -224,3 +224,49 @@ svg { flex: 0 0 auto; }
   .studio-video img, .studio-video .video-thumb-placeholder { width: 92px; }
   .auth-page { margin: 24px 4px; padding: 22px; }
 }
+
+
+/* Supabase OAuth button */
+.oauth-divider {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  color: #888;
+  font-size: 12px;
+  margin: 18px 0;
+}
+.oauth-divider::before,
+.oauth-divider::after {
+  content: "";
+  height: 1px;
+  background: #383838;
+  flex: 1;
+}
+.google-button {
+  width: 100%;
+  min-height: 44px;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 12px;
+  background: #f1f1f1;
+  color: #202124;
+  border: 1px solid #dadce0;
+  border-radius: 22px;
+  font-weight: 600;
+  padding: 9px 16px;
+  transition: background .12s, box-shadow .12s;
+}
+.google-button:hover {
+  background: #fff;
+  box-shadow: 0 1px 3px #0005;
+}
+.google-button:disabled {
+  opacity: .65;
+  cursor: wait;
+}
+.google-button svg {
+  width: 18px;
+  height: 18px;
+  flex: 0 0 18px;
+}

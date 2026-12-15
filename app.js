@@ -190,7 +190,7 @@
 
   async function fetchFeed(options) {
     let query = state.db.from("videos")
-      .select("id,user_id,title,description,video_path,thumbnail_path,duration,category,visibility,status,view_count,created_at,published_at,profiles(username,display_name,avatar_url)")
+      .select("id,user_id,title,description,video_path,thumbnail_path,duration,category,visibility,status,view_count,created_at,published_at,profiles!videos_user_id_fkey(username,display_name,avatar_url)")
       .eq("status", "published")
       .eq("visibility", "public")
       .order("published_at", { ascending: false })
@@ -238,7 +238,7 @@
     const id = new URLSearchParams(location.search).get("v");
     if (!id) { shell(emptyState("Video not found", "This watch link is missing a video ID.")); return; }
     const result = await state.db.from("videos")
-      .select("id,user_id,title,description,video_path,thumbnail_path,duration,category,visibility,status,view_count,created_at,published_at,profiles(id,username,display_name,avatar_url)")
+      .select("id,user_id,title,description,video_path,thumbnail_path,duration,category,visibility,status,view_count,created_at,published_at,profiles!videos_user_id_fkey(id,username,display_name,avatar_url)")
       .eq("id", id).maybeSingle();
     if (result.error || !result.data) {
       shell(emptyState("This video isn't available", "It may have been removed, made private, or the link may be incorrect."));
@@ -320,7 +320,7 @@
     }
     const profile = profileResult.data;
     const videosResult = await state.db.from("videos")
-      .select("id,user_id,title,description,thumbnail_path,duration,view_count,created_at,published_at,profiles(username,display_name,avatar_url)")
+      .select("id,user_id,title,description,thumbnail_path,duration,view_count,created_at,published_at,profiles!videos_user_id_fkey(username,display_name,avatar_url)")
       .eq("user_id", profile.id).eq("visibility", "public").eq("status", "published")
       .order("published_at", { ascending: false });
     const videos = videosResult.data || [];
@@ -391,7 +391,7 @@
       const subs = await state.db.from("subscriptions").select("channel_id").eq("subscriber_id", state.user.id);
       const channels = (subs.data || []).map(function (x) { return x.channel_id; });
       if (channels.length) {
-        const res = await state.db.from("videos").select("id,user_id,title,description,thumbnail_path,duration,view_count,created_at,published_at,profiles(username,display_name,avatar_url)")
+        const res = await state.db.from("videos").select("id,user_id,title,description,thumbnail_path,duration,view_count,created_at,published_at,profiles!videos_user_id_fkey(username,display_name,avatar_url)")
           .eq("status", "published").eq("visibility", "public").in("user_id", channels).order("published_at", { ascending: false }).limit(50);
         videos = res.data || [];
       }
@@ -399,7 +399,7 @@
       return;
     }
     if (ids.length) {
-      const res = await state.db.from("videos").select("id,user_id,title,description,thumbnail_path,duration,view_count,created_at,published_at,profiles(username,display_name,avatar_url)")
+      const res = await state.db.from("videos").select("id,user_id,title,description,thumbnail_path,duration,view_count,created_at,published_at,profiles!videos_user_id_fkey(username,display_name,avatar_url)")
         .in("id", ids).eq("status", "published").order("published_at", { ascending: false });
       videos = res.data || [];
       const map = new Map(videos.map(function (v) { return [v.id, v]; }));

@@ -417,7 +417,10 @@
       (signup ? '<div class="field"><label for="auth-display">Display name</label><input id="auth-display" name="display_name" maxlength="40" required></div><div class="field"><label for="auth-username">Username</label><input id="auth-username" name="username" minlength="3" maxlength="24" pattern="[A-Za-z0-9_]+" required></div>' : '') +
       '<div class="field"><label for="auth-email">Email</label><input id="auth-email" name="email" type="email" autocomplete="email" required></div>' +
       '<div class="field"><label for="auth-password">Password</label><input id="auth-password" name="password" type="password" minlength="6" autocomplete="' + (signup ? "new-password" : "current-password") + '" required></div>' +
-      '<div id="auth-message" aria-live="polite"></div><button class="primary-button" type="submit" style="width:100%;margin-top:8px">' + (signup ? "Create account" : "Sign in") + '</button>' + (!signup ? '<button class="secondary-button" type="button" data-action="forgot-password" style="width:100%;margin-top:10px">Forgot password?</button>' : '') + '</form>' +
+      '<div id="auth-message" aria-live="polite"></div><button class="primary-button" type="submit" style="width:100%;margin-top:8px">' + (signup ? "Create account" : "Sign in") + '</button>' +
+      '<div class="oauth-divider"><span>or</span></div>' +
+      '<button class="google-button" type="button" data-action="google-signin"><svg viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.76 7.18l7.73 6C44.42 38.08 46.98 31.9 46.98 24.55z"/><path fill="#FBBC05" d="M10.53 28.59A14.4 14.4 0 0 1 9.75 24c0-1.59.27-3.13.76-4.59l-7.98-6.19A23.9 23.9 0 0 0 0 24c0 3.87.93 7.54 2.56 10.78l7.97-6.19z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.91-5.8l-7.73-6c-2.14 1.45-4.88 2.3-8.18 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 43.62 14.62 48 24 48z"/></svg>Continue with Google</button>' +
+      (!signup ? '<button class="secondary-button" type="button" data-action="forgot-password" style="width:100%;margin-top:10px">Forgot password?</button>' : '') + '</form>' +
       '<p style="margin-top:22px">' + (signup ? 'Already have an account? <a href="/signin" data-link style="color:#3ea6ff">Sign in</a>' : 'New to Bingus Tube? <a href="/signup" data-link style="color:#3ea6ff">Create an account</a>') + '</p></div>';
     shell(content);
   }
@@ -812,6 +815,28 @@
       await state.db.auth.signOut();
       state.session = null; state.user = null; state.profile = null;
       navigate("/");
+    } else if (action === "google-signin") {
+      const button = event.target.closest('[data-action="google-signin"]');
+      const message = document.getElementById("auth-message");
+      button.disabled = true;
+      button.textContent = "Connecting to Google…";
+      const { error } = await state.db.auth.signInWithOAuth({
+        provider: "google",
+        options: {
+          redirectTo: new URL("/", window.location.origin).toString(),
+          queryParams: { prompt: "select_account" }
+        }
+      });
+      if (error) {
+        if (message) {
+          message.className = "form-error";
+          message.textContent = error.message.includes("provider is not enabled")
+            ? "Google sign-in is not enabled yet. Enable Google under Supabase Authentication → Sign In / Providers, then try again."
+            : error.message;
+        }
+        button.disabled = false;
+        button.textContent = "Continue with Google";
+      }
     } else if (action === "forgot-password") {
       const emailField = document.getElementById("auth-email");
       const email = emailField ? emailField.value.trim() : "";

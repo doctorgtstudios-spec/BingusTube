@@ -1,6 +1,6 @@
 export async function onRequestGet({ env }) {
-  const url = env.SUPABASE_URL || "";
-  const anonKey = env.SUPABASE_PUBLISHABLE_KEY || env.SUPABASE_ANON_KEY || "";
+  const url = env.SUPABASE_URL || env.NEXT_PUBLIC_SUPABASE_URL || "";
+  const anonKey = env.SUPABASE_PUBLISHABLE_KEY || env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY || env.SUPABASE_ANON_KEY || "";
   const storageHost = env.SUPABASE_STORAGE_HOST || "";
 
   if (!url || !anonKey) {

@@ -181,7 +181,7 @@ public class MainActivity extends Activity {
     protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
         if (requestCode == FILE_CHOOSER_REQUEST) {
-            Uri[] result = FileChooserParamsResult.parse(resultCode, data);
+            Uri[] result = FileChooserResult.parse(resultCode, data);
             if (fileChooserCallback != null) {
                 fileChooserCallback.onReceiveValue(result);
                 fileChooserCallback = null;
@@ -227,7 +227,7 @@ public class MainActivity extends Activity {
         return (int) (value * getResources().getDisplayMetrics().density);
     }
 
-    private static final class FileChooserParamsResult {
+    private static final class FileChooserResult {
         static Uri[] parse(int resultCode, Intent data) {
             if (resultCode != RESULT_OK || data == null) return null;
             if (data.getClipData() != null) {

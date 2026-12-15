@@ -1,0 +1,23 @@
+export async function onRequestGet({ env }) {
+  const url = env.SUPABASE_URL || "";
+  const anonKey = env.SUPABASE_PUBLISHABLE_KEY || env.SUPABASE_ANON_KEY || "";
+  const storageHost = env.SUPABASE_STORAGE_HOST || "";
+
+  if (!url || !anonKey) {
+    return new Response(JSON.stringify({
+      configured: false,
+      message: "Add SUPABASE_URL and SUPABASE_PUBLISHABLE_KEY to the Cloudflare Pages environment variables."
+    }), {
+      status: 503,
+      headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" }
+    });
+  }
+
+  return new Response(JSON.stringify({ configured: true, url, anonKey, storageHost }), {
+    headers: {
+      "content-type": "application/json; charset=utf-8",
+      "cache-control": "no-store",
+      "x-content-type-options": "nosniff"
+    }
+  });
+}

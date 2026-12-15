@@ -620,7 +620,7 @@
         result = await state.db.auth.signUp({
           email: email,
           password: password,
-          options: { data: { username: username, display_name: String(data.get("display_name") || username).trim() } }
+          options: {\n            data: { username: username, display_name: String(data.get("display_name") || username).trim() },\n            emailRedirectTo: new URL("/", window.location.href).toString()\n          }
         });
         if (result.error) throw result.error;
         if (!result.data.session) {

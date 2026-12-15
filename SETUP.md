@@ -58,6 +58,18 @@ In Supabase Authentication → URL Configuration:
 
 If email confirmation is enabled, new accounts must confirm their email before signing in. The profile row is created automatically by the SQL trigger after signup.
 
+## 5. Disable email confirmation (password-only accounts)
+
+To allow people to sign up and sign in without verifying an email address, turn off email confirmation in the Supabase project:
+
+1. Open Supabase Dashboard → Authentication → Sign In / Providers → Email.
+2. Turn off **Confirm email** (the exact label may appear as **Email confirmations**).
+3. Save the provider settings.
+
+This is a project-level Supabase Auth setting; frontend code cannot securely override it. With confirmation disabled, Supabase can return an authenticated session immediately after a successful signup. Existing accounts that are already created can sign in with their existing password once the setting is disabled. A user who never set or no longer knows their password can use the Forgot password flow.
+
+The signup UI no longer shows a resend-verification control. If Supabase still has Confirm email enabled, the app explains that the project setting must be turned off.
+
 ## 5. Check the Storage upload limit
 
 Video uploads use the TUS resumable protocol and send 6 MB chunks directly from the browser to Supabase Storage. This is the recommended Supabase path for larger files and unstable connections.

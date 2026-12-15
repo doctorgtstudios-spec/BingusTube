@@ -70,6 +70,26 @@ This is a project-level Supabase Auth setting; frontend code cannot securely ove
 
 The signup UI no longer shows a resend-verification control. If Supabase still has Confirm email enabled, the app explains that the project setting must be turned off.
 
+## Google sign-in
+
+Bingus Tube includes a Continue with Google button on both the sign-in and sign-up pages. It uses Supabase Auth OAuth; no Google client secret belongs in this repository or in frontend variables.
+
+One-time provider setup:
+
+1. In Google Cloud Console, create or select a project and open Google Auth Platform.
+2. Configure the OAuth consent screen / branding and create an OAuth Client ID with application type **Web application**.
+3. Add this to **Authorized JavaScript origins**:
+   - `https://bingustube.pages.dev`
+4. Add this exact URI to **Authorized redirect URIs**:
+   - `https://logllxatmsftlymqqyzv.supabase.co/auth/v1/callback`
+5. Copy the Google Client ID and Client Secret.
+6. In Supabase Dashboard → Authentication → Sign In / Providers → Google, enable Google and paste the Client ID and Client Secret, then save.
+7. In Supabase Dashboard → Authentication → URL Configuration, make sure the Site URL is `https://bingustube.pages.dev` and the Redirect URLs list contains `https://bingustube.pages.dev/**`.
+
+The redirect URI configured in Google must point to the Supabase Auth callback, not directly to Bingus Tube. Supabase then returns the authenticated user to Bingus Tube. The app asks Google to show the account picker on each sign-in.
+
+The Supabase profile trigger creates a Bingus Tube profile for new Google users as well. If the Google provider is not enabled yet, the button shows a setup message.
+
 ## 5. Check the Storage upload limit
 
 Video uploads use the TUS resumable protocol and send 6 MB chunks directly from the browser to Supabase Storage. This is the recommended Supabase path for larger files and unstable connections.

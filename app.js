@@ -732,7 +732,7 @@
       await render();
     } catch (error) {
       console.error(error);
-      app.innerHTML = '<div class="auth-page"><div class="brand-mark"><span></span></div><h1>Couldn't start Bingus Tube</h1><p>' + esc(error.message || "Unknown configuration error") + '</p><button class="primary-button" onclick="location.reload()">Try again</button></div>';
+      app.innerHTML = '<div class="auth-page"><div class="brand-mark"><span></span></div><h1>Could not start Bingus Tube</h1><p>' + esc(error.message || "Unknown configuration error") + '</p><button class="primary-button" onclick="location.reload()">Try again</button></div>';
     }
   }
 

@@ -1,5 +1,5 @@
 const CACHE_NAME = "bingustube-shell-v2";
-const APP_SHELL = ["/", "/styles.css", "/app.js", "/favicon.svg", "/manifest.webmanifest"];
+const APP_SHELL = ["/", "/styles.css", "/app.js", "/favicon.svg", "/manifest.webmanifest", "/assets/fonts/YouTubeSans-Bold.ttf", "/assets/icons-raster/volume-off.png", "/assets/icons-raster/volume-on.png", "/assets/icons-raster/upload.png", "/assets/icons-raster/plus.png", "/assets/icons-raster/pause.png", "/assets/icons-raster/youtube-mark.png", "/assets/icons-raster/check.png", "/assets/icons-raster/info.png", "/assets/icons-raster/video.png", "/assets/icons-raster/bell.png", "/assets/icons-raster/more.png", "/assets/icons-raster/share.png", "/assets/icons-raster/profile.png", "/assets/icons-raster/search.png", "/assets/icons-raster/microphone.png", "/assets/icons-raster/download.png", "/assets/icons-raster/chevron-down.png", "/assets/icons-raster/globe.png", "/assets/icons-raster/timer.png", "/assets/icons-raster/scissors.png"];
 
 self.addEventListener("install", (event) => {
   event.waitUntil(

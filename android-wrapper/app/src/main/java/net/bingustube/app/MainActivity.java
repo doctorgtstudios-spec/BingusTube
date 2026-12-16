@@ -1,11 +1,14 @@
 package net.bingustube.app;
 
 import android.app.Activity;
+import android.app.DownloadManager;
 import android.content.Intent;
+import android.content.Context;
 import android.os.Build;
 import android.graphics.Color;
 import android.net.Uri;
 import android.os.Bundle;
+import android.os.Environment;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
@@ -19,10 +22,11 @@ import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.widget.FrameLayout;
 import android.widget.ProgressBar;
+import android.widget.Toast;
 
 public class MainActivity extends Activity {
     private static final int FILE_CHOOSER_REQUEST = 4107;
-    private static final String HOME_URL = "https://BingusTube.pages.dev";
+    private static final String HOME_URL = "https://bingustube.pages.dev";
 
     private FrameLayout root;
     private WebView webView;
@@ -46,6 +50,9 @@ public class MainActivity extends Activity {
         webView.setBackgroundColor(Color.rgb(15, 15, 15));
         webView.setLayerType(View.LAYER_TYPE_HARDWARE, null);
         webView.getSettings().setJavaScriptEnabled(true);
+        webView.getSettings().setDefaultTextEncodingName("UTF-8");
+        webView.getSettings().setCacheMode(android.webkit.WebSettings.LOAD_DEFAULT);
+        webView.getSettings().setMixedContentMode(android.webkit.WebSettings.MIXED_CONTENT_NEVER_ALLOW);
         webView.getSettings().setDomStorageEnabled(true);
         webView.getSettings().setDatabaseEnabled(true);
         webView.getSettings().setMediaPlaybackRequiresUserGesture(true);
@@ -123,6 +130,34 @@ public class MainActivity extends Activity {
                 progress.setProgress(100);
                 progress.setVisibility(View.GONE);
                 CookieManager.getInstance().flush();
+            }
+        });
+
+        webView.setDownloadListener((url, userAgent, contentDisposition, mimeType, contentLength) -> {
+            try {
+                Uri downloadUri = Uri.parse(url);
+                DownloadManager.Request request = new DownloadManager.Request(downloadUri);
+                if (mimeType != null && !mimeType.isEmpty()) request.setMimeType(mimeType);
+                String cookies = CookieManager.getInstance().getCookie(url);
+                if (cookies != null) request.addRequestHeader("Cookie", cookies);
+                if (userAgent != null) request.addRequestHeader("User-Agent", userAgent);
+                request.setTitle("Bingus Tube download");
+                request.setDescription("Saving your video to Downloads");
+                request.setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED);
+                request.setAllowedOverMetered(true);
+                request.setAllowedOverRoaming(false);
+                String extension = android.webkit.MimeTypeMap.getSingleton().getExtensionFromMimeType(mimeType);
+                if (extension == null || extension.isEmpty()) extension = "mp4";
+                request.setDestinationInExternalPublicDir(
+                        Environment.DIRECTORY_DOWNLOADS,
+                        "BingusTube-" + System.currentTimeMillis() + "." + extension
+                );
+                DownloadManager manager = (DownloadManager) getSystemService(Context.DOWNLOAD_SERVICE);
+                if (manager == null) throw new IllegalStateException("Download service is unavailable.");
+                manager.enqueue(request);
+                Toast.makeText(MainActivity.this, "Download started", Toast.LENGTH_SHORT).show();
+            } catch (Exception error) {
+                Toast.makeText(MainActivity.this, "Could not start download", Toast.LENGTH_LONG).show();
             }
         });
 

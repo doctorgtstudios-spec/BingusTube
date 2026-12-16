@@ -23,6 +23,21 @@
   <div id="app">
     <div class="boot-screen"><div class="brand-mark"><span></span></div><p>Loading Bingus Tube…</p></div>
   </div>
-  <script>if ("serviceWorker" in navigator) window.addEventListener("load", function () { navigator.serviceWorker.register("/sw.js").catch(function (error) { console.warn("Bingus Tube offline cache unavailable", error); }); });</script>
+  <script>
+    window.addEventListener("beforeinstallprompt", function (event) {
+      event.preventDefault();
+      window.__btInstallPrompt = event;
+    });
+    window.addEventListener("appinstalled", function () {
+      window.__btInstallPrompt = null;
+    });
+    if ("serviceWorker" in navigator) {
+      window.addEventListener("load", function () {
+        navigator.serviceWorker.register("/sw.js").catch(function (error) {
+          console.warn("Bingus Tube offline cache unavailable", error);
+        });
+      });
+    }
+  </script>
 </body>
 </html>

@@ -85,7 +85,7 @@
       (user ? '<a href="/upload" data-link class="create-button">' + icon("upload", 18) + '<span>Create</span></a><button class="icon-button" aria-label="Notifications">' + icon("bell") + '</button>' +
         '<div class="profile-menu" id="profile-menu"><button class="header-avatar" data-action="profile-toggle" aria-label="Account">' + userAvatar + '</button>' +
         '<div class="profile-popover"><div class="popover-user">' + avatar(profile) + '<div><strong>' + esc(userName || "Your account") + '</strong><small>@' + esc(profile ? profile.username : "") + '</small></div></div>' +
-        '<a class="menu-item" href="/studio" data-link>' + icon("video", 19) + ' YouTube Studio</a>' +
+        '<a class="menu-item" href="/studio" data-link>' + icon("video", 19) + ' Bingus Tube Studio</a>' +
         '<a class="menu-item" href="/@' + esc(profile ? profile.username : "") + '" data-link>' + icon("you", 19) + ' Your channel</a>' +
         '<button class="menu-item" data-action="logout">' + icon("close", 19) + ' Sign out</button></div></div>'
         : '<a class="signin-button" href="/signin" data-link>' + icon("you", 19) + ' Sign in</a>') +

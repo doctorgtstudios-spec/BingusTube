@@ -1,3 +1,5 @@
+@font-face { font-family: "YouTube Sans"; src: url("/assets/fonts/YouTubeSans-Bold.ttf") format("truetype"); font-style: normal; font-weight: 700; font-display: swap; }
+
 :root {
   color-scheme: dark;
   --bg: #0f0f0f;
@@ -913,3 +915,8 @@ body { font-family: Roboto, Arial, sans-serif; letter-spacing: 0; }
     transition-duration: .01ms !important;
   }
 }
+
+
+/* Supplied YouTube Sans weight for brand and high-emphasis labels */
+.brand { font-family: "YouTube Sans", Roboto, Arial, sans-serif; font-weight: 700; letter-spacing: -.035em; }
+.studio-page-heading h1, .page-heading h1 { font-family: "YouTube Sans", Roboto, Arial, sans-serif; font-weight: 700; letter-spacing: -.025em; }

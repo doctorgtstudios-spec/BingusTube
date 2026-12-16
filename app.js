@@ -342,6 +342,7 @@
       else if (event.code === "ArrowDown") { event.preventDefault(); video.volume = Math.max(0, video.volume - .05); syncMute(); }
       else if (event.code === "KeyM") { video.muted = !video.muted; syncMute(); }
       else if (event.code === "KeyF") toggleFullscreen();
+      else if (event.code === "KeyT") { const layout = document.querySelector(".watch-layout"); if (layout) layout.classList.toggle("theater-mode"); }
     });
     function toggleFullscreen() {
       if (document.fullscreenElement) document.exitFullscreen();
@@ -397,6 +398,8 @@
       }
     } catch (e) { console.warn("Could not load engagement counts", e); }
 
+    const captionsResult = await state.db.from("video_captions").select("language,label,vtt").eq("video_id", id).order("language");
+    const captionTracks = captionsResult.error ? [] : (captionsResult.data || []);
     const commentsResult = await state.db.from("comments")
       .select("id,content,created_at,user_id,profiles(username,display_name,avatar_url)", { count: "exact" })
       .eq("video_id", id).order("created_at", { ascending: false }).limit(80);
@@ -420,6 +423,8 @@
           '<span class="yt-time"><span id="yt-current">0:00</span> / <span id="yt-duration">0:00</span></span>' +
           '<span class="yt-spacer"></span>' +
           '<select class="yt-speed" id="yt-speed" aria-label="Playback speed"><option value="0.25">0.25×</option><option value="0.5">0.5×</option><option value="0.75">0.75×</option><option value="1" selected>Normal</option><option value="1.25">1.25×</option><option value="1.5">1.5×</option><option value="1.75">1.75×</option><option value="2">2×</option></select>' +
+          '<button class="yt-control yt-cc" data-action="player-captions" aria-label="Toggle captions">CC</button>' +
+          '<button class="yt-control" data-action="player-theater" aria-label="Theater mode">▭</button>' +
           '<button class="yt-control" data-action="player-pip" aria-label="Picture in picture">' + icon("video", 20) + '</button>' +
           '<button class="yt-control" data-action="player-fullscreen" aria-label="Full screen">' + icon("fullscreen", 21) + '</button>' +
         '</div>' +
@@ -430,7 +435,8 @@
       (state.user && state.user.id !== video.user_id ? '<button class="subscribe-button ' + (subscribed ? "subscribed" : "") + '" data-action="subscribe" data-channel="' + esc(profile.id) + '">' + (subscribed ? "Subscribed" : "Subscribe") + '</button>' : '') +
       '</div><div class="action-pills"><button class="action-pill ' + (liked ? "selected" : "") + '" data-action="like" data-video="' + esc(id) + '">' + icon("like", 18) + ' ' + likeCount.toLocaleString() + '</button>' +
       '<button class="action-pill" data-action="share" data-url="' + esc(location.href) + '">' + icon("share", 18) + ' Share</button>' +
-      '<button class="action-pill" data-action="watch-later" data-video="' + esc(id) + '">' + icon("clock", 18) + ' Save</button></div></div>' +
+      '<button class="action-pill" data-action="watch-later" data-video="' + esc(id) + '">' + icon("clock", 18) + ' Save</button>' +
+      '<button class="action-pill" data-action="playlist-open" data-video="' + esc(id) + '">' + icon("video", 18) + ' Save to playlist</button></div></div>' +
       '<div class="description-box"><strong>' + formatViews(video.view_count) + ' · ' + timeAgo(video.published_at || video.created_at) + '</strong><br>' + esc(video.description || "No description added.") + '</div>' +
       '<h2 class="comment-heading">' + Number(commentsResult.count == null ? comments.length : commentsResult.count).toLocaleString() + ' Comments</h2>' +
       (canInteract ? '<form class="comment-form" data-form="comment"><input type="hidden" name="video_id" value="' + esc(id) + '"><input id="comment-field" name="content" maxlength="5000" placeholder="Add a comment…" required><button class="primary-button" type="submit">Comment</button></form>' :
@@ -439,6 +445,18 @@
       '</section><aside class="watch-next">' + (next.filter(function (item) { return item.id !== video.id; }).map(compactCard).join("") || '') + '</aside></div>';
     shell(content);
     initWatchPlayer();
+    const captionVideo = document.getElementById("yt-video");
+    if (captionVideo && captionTracks.length) {
+      captionTracks.forEach(function (caption, index) {
+        const track = document.createElement("track");
+        track.kind = "captions";
+        track.label = caption.label || caption.language;
+        track.srclang = caption.language;
+        track.src = URL.createObjectURL(new Blob([caption.vtt], { type: "text/vtt" }));
+        if (index === 0) track.default = true;
+        captionVideo.appendChild(track);
+      });
+    }
     try {
       const ids = JSON.parse(localStorage.getItem("bt-history") || "[]").filter(function (x) { return x !== id; });
       ids.unshift(id);
@@ -468,7 +486,7 @@
     const tabs = '<nav class="channel-tabs" aria-label="Channel navigation">' +
       '<a class="channel-tab ' + (tab !== "about" ? "active" : "") + '" href="/@' + encodeURIComponent(handle) + '?tab=videos" data-link>Videos</a>' +
       '<a class="channel-tab ' + (tab === "about" ? "active" : "") + '" href="/@' + encodeURIComponent(handle) + '?tab=about" data-link>About</a></nav>';
-    const heading = '<div class="channel-banner"></div><div class="channel-identity">' + avatar(profile) +
+    const heading = '<div class="channel-banner"' + (profile.banner_url ? ' style="background-image:url(\'' + esc(profile.banner_url) + '\')"' : '') + '></div><div class="channel-identity">' + avatar(profile) +
       '<div class="channel-details"><h1>' + esc(profile.display_name || profile.username) + '</h1><p>@' + esc(profile.username) + ' · ' + subscribers.toLocaleString() + ' subscribers · ' + videos.length + ' videos</p></div>' +
       (state.user && state.user.id !== profile.id ? '<button class="subscribe-button ' + (subscribed ? "subscribed" : "") + '" data-action="subscribe" data-channel="' + esc(profile.id) + '">' + (subscribed ? "Subscribed" : "Subscribe") + '</button>' : '') +
       '</div>';

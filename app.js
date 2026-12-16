@@ -636,7 +636,7 @@
         '<div class="studio-caption-list">' + (captions.data || []).map(function (c) { return '<a class="chip ' + (currentCaption && currentCaption.id === c.id ? "active" : "") + '" href="/studio?tab=subtitles&video=' + encodeURIComponent(chosenId) + '&caption=' + encodeURIComponent(c.id) + '" data-link>' + esc(c.label) + ' · ' + esc(c.language) + '</a>'; }).join("") + '</div>' +
         '<form class="studio-caption-form" data-form="studio-caption"><input type="hidden" name="video_id" value="' + esc(chosenId) + '">' +
         '<div class="studio-edit-grid"><div class="field"><label>Language code</label><input name="language" maxlength="12" value="' + esc(currentCaption ? currentCaption.language : "en") + '" required></div><div class="field"><label>Track name</label><input name="label" maxlength="50" value="' + esc(currentCaption ? currentCaption.label : "English") + '" required></div></div>' +
-        '<div class="field"><label>WebVTT captions</label><textarea name="vtt" class="vtt-editor" spellcheck="false" required>' + esc(currentCaption ? currentCaption.vtt : "WEBVTT\\n\\n00:00:00.000 --> 00:00:03.000\\nAdd your first caption here.") + '</textarea></div>' +
+        '<div class="field"><label>WebVTT captions</label><textarea name="vtt" class="vtt-editor" spellcheck="false" required>' + esc(currentCaption ? currentCaption.vtt : "WEBVTT\n\n00:00:00.000 --> 00:00:03.000\nAdd your first caption here.") + '</textarea></div>' +
         '<button class="primary-button" type="submit">Save subtitle track</button><div class="studio-form-message" aria-live="polite"></div></form></div>' :
         emptyState("No videos to caption", "Upload a video first, then add a WebVTT subtitle track.")) +
         '<div class="notice">Bingus Tube supports creator-provided WebVTT captions. Automatic speech recognition and machine translation are not connected.</div>';
@@ -1226,6 +1226,7 @@
       state.session = result.data.session;
       state.user = result.data.user;
       await loadOwnProfile();
+      await updateNotificationCount();
       navigate("/");
     } catch (error) {
       message.className = "form-error";
@@ -1331,6 +1332,7 @@
     if (!state.user || !state.db) return;
     const result = await state.db.from("profiles").select("*").eq("id", state.user.id).maybeSingle();
     if (result.data) state.profile = result.data;
+    await updateNotificationCount();
   }
 
   async function boot() {

@@ -2,6 +2,7 @@ package net.bingustube.app;
 
 import android.app.Activity;
 import android.content.Intent;
+import android.os.Build;
 import android.graphics.Color;
 import android.net.Uri;
 import android.os.Bundle;
@@ -13,6 +14,7 @@ import android.webkit.CookieManager;
 import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceRequest;
+import android.webkit.WebResourceError;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.widget.FrameLayout;
@@ -42,6 +44,7 @@ public class MainActivity extends Activity {
 
         webView = new WebView(this);
         webView.setBackgroundColor(Color.rgb(15, 15, 15));
+        webView.setLayerType(View.LAYER_TYPE_HARDWARE, null);
         webView.getSettings().setJavaScriptEnabled(true);
         webView.getSettings().setDomStorageEnabled(true);
         webView.getSettings().setDatabaseEnabled(true);
@@ -50,6 +53,11 @@ public class MainActivity extends Activity {
         webView.getSettings().setAllowContentAccess(true);
         webView.getSettings().setJavaScriptCanOpenWindowsAutomatically(false);
         webView.getSettings().setSupportMultipleWindows(false);
+        webView.getSettings().setLoadWithOverviewMode(true);
+        webView.getSettings().setUseWideViewPort(true);
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            webView.getSettings().setSafeBrowsingEnabled(true);
+        }
         webView.getSettings().setSupportZoom(false);
         webView.getSettings().setBuiltInZoomControls(false);
         webView.getSettings().setDisplayZoomControls(false);
@@ -78,20 +86,36 @@ public class MainActivity extends Activity {
                 Uri uri = request.getUrl();
                 String scheme = uri.getScheme() == null ? "" : uri.getScheme().toLowerCase();
                 if ("mailto".equals(scheme) || "tel".equals(scheme)) {
-                    try {
-                        startActivity(new Intent(Intent.ACTION_VIEW, uri));
-                    } catch (Exception ignored) {
-                        // Ignore links without a compatible app.
-                    }
+                    openExternal(uri);
                     return true;
                 }
-                return !("http".equals(scheme) || "https".equals(scheme));
+                if (!"https".equals(scheme)) return true;
+
+                String host = uri.getHost() == null ? "" : uri.getHost().toLowerCase();
+                if ("bingustube.pages.dev".equals(host)) return false;
+
+                // Keep the app on its own origin; open third-party links in the system browser.
+                openExternal(uri);
+                return true;
             }
 
             @Override
             public void onPageStarted(WebView view, String url, android.graphics.Bitmap favicon) {
                 progress.setVisibility(View.VISIBLE);
                 progress.setProgress(5);
+            }
+
+            @Override
+            public void onReceivedError(WebView view, WebResourceRequest request, WebResourceError error) {
+                super.onReceivedError(view, request, error);
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && request.isForMainFrame()) {
+                    String html = "<!doctype html><meta name='viewport' content='width=device-width,initial-scale=1'>" +
+                            "<style>body{margin:0;background:#0f0f0f;color:#f1f1f1;font:16px sans-serif;display:grid;min-height:100vh;place-items:center;text-align:center}" +
+                            "main{max-width:340px;padding:24px}a{display:inline-block;margin-top:18px;padding:12px 20px;border-radius:22px;background:#eee;color:#111;text-decoration:none}</style>" +
+                            "<main><h2>You're offline</h2><p>Bingus Tube couldn't load this page. Check your connection and try again.</p>" +
+                            "<a href='https://bingustube.pages.dev'>Try again</a></main>";
+                    view.loadDataWithBaseURL(HOME_URL, html, "text/html", "UTF-8", null);
+                }
             }
 
             @Override
@@ -161,6 +185,17 @@ public class MainActivity extends Activity {
         }
         if (webView.getUrl() == null || webView.getUrl().isEmpty()) {
             webView.loadUrl(HOME_URL);
+        }
+    }
+
+    private void openExternal(Uri uri) {
+        try {
+            Intent intent = new Intent(Intent.ACTION_VIEW, uri);
+            if (intent.resolveActivity(getPackageManager()) != null) {
+                startActivity(intent);
+            }
+        } catch (Exception ignored) {
+            // Ignore links without a compatible external app.
         }
     }
 

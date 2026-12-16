@@ -138,8 +138,8 @@ public class MainActivity extends Activity {
                 Uri downloadUri = Uri.parse(url);
                 DownloadManager.Request request = new DownloadManager.Request(downloadUri);
                 if (mimeType != null && !mimeType.isEmpty()) request.setMimeType(mimeType);
-                String cookies = CookieManager.getInstance().getCookie(url);
-                if (cookies != null) request.addRequestHeader("Cookie", cookies);
+                String cookieHeader = CookieManager.getInstance().getCookie(url);
+                if (cookieHeader != null) request.addRequestHeader("Cookie", cookieHeader);
                 if (userAgent != null) request.addRequestHeader("User-Agent", userAgent);
                 request.setTitle("Bingus Tube download");
                 request.setDescription("Saving your video to Downloads");

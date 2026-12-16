@@ -28,6 +28,7 @@
     volumeOff: '<path d="M11 5 6 9H3v6h3l5 4V5Zm5 4 5 6m0-6-5 6"/>',
     volume: '<path d="M11 5 6 9H3v6h3l5 4V5Zm4 3a6 6 0 0 1 0 8m3-11a10 10 0 0 1 0 14"/>',
     upload: '<path d="M12 16V4m-5 5 5-5 5 5M4 17v3h16v-3"/>',
+    plus: '<path d="M12 5v14M5 12h14"/>',
     bell: '<path d="M18 9a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/>',
     more: '<circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/>',
     share: '<path d="M12 15V3m-5 5 5-5 5 5M5 13v7h14v-7"/>',

@@ -656,3 +656,17 @@ body { font-family: Roboto, Arial, sans-serif; letter-spacing: 0; }
   .yt-time { font-size: 11px; }
   .yt-big-play { width: 62px; height: 46px; }
 }
+
+
+/* Channel page details and functional tabs */
+.channel-page { max-width: 1680px; margin: 0 auto; }
+.channel-banner { border-radius: 12px; }
+.channel-identity { flex-wrap: wrap; }
+.channel-details { min-width: 0; flex: 1; }
+.channel-tabs { position: sticky; top: 56px; z-index: 8; background: var(--bg); }
+.channel-tab { display: inline-flex; align-items: center; min-height: 48px; font-size: 14px; font-weight: 500; white-space: nowrap; }
+.channel-about { max-width: 900px; padding: 18px 0 32px; }
+.channel-about h2 { margin: 0 0 16px; font-size: 20px; font-weight: 600; }
+.channel-about p { max-width: 760px; color: #ddd; line-height: 1.65; white-space: pre-wrap; overflow-wrap: anywhere; }
+.channel-about-stat { display: flex; align-items: center; gap: 12px; padding: 14px 0; border-bottom: 1px solid var(--line); color: var(--muted); }
+@media (max-width: 600px) { .channel-banner { margin-inline: -12px; width: calc(100% + 24px); border-radius: 0; } .channel-identity { align-items: center; gap: 12px; } .channel-identity .subscribe-button { margin-left: 76px; } .channel-tabs { margin-inline: -12px; padding-inline: 12px; } }

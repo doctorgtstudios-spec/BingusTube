@@ -776,17 +776,24 @@
     render();
   }
 
-  async function toggleLike(videoId) {
+  async function toggleLike(videoId, button) {
     if (!state.user) { navigate("/signin"); return; }
     const existing = await state.db.from("likes").select("video_id").eq("video_id", videoId).eq("user_id", state.user.id).maybeSingle();
+    let result;
     if (existing.data) {
-      const result = await state.db.from("likes").delete().eq("video_id", videoId).eq("user_id", state.user.id);
-      if (result.error) toast(result.error.message);
+      result = await state.db.from("likes").delete().eq("video_id", videoId).eq("user_id", state.user.id);
     } else {
-      const result = await state.db.from("likes").insert({ video_id: videoId, user_id: state.user.id });
-      if (result.error) toast(result.error.message);
+      result = await state.db.from("likes").insert({ video_id: videoId, user_id: state.user.id });
     }
-    render();
+    if (result && result.error) { toast(result.error.message); return; }
+    if (location.pathname === "/shorts" && button) {
+      const count = button.querySelector("span");
+      const current = parseInt((count && count.textContent || "0").replaceAll(",", ""), 10) || 0;
+      if (count) count.textContent = (existing.data ? Math.max(0, current - 1) : current + 1).toLocaleString();
+      button.classList.toggle("selected", !existing.data);
+    } else {
+      render();
+    }
   }
 
   async function toggleSubscription(channelId) {
@@ -920,7 +927,7 @@
     } else if (action === "pick-video") {
       document.getElementById("video-file").click();
     } else if (action === "like") {
-      await toggleLike(button.dataset.video);
+      await toggleLike(button.dataset.video, button);
     } else if (action === "subscribe") {
       await toggleSubscription(button.dataset.channel);
     } else if (action === "watch-later") {

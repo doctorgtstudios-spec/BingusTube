@@ -1,24 +1,36 @@
 # Bingus Tube
 
-A YouTube-inspired video sharing site built for Cloudflare Pages and Supabase.
+A YouTube-inspired video platform for Cloudflare Pages, Supabase, and an Android WebView app.
 
-## Stack
-- Cloudflare Pages for the static frontend and a small Pages Function that safely serves public Supabase configuration.
-- Supabase Auth for accounts.
-- Supabase Postgres with Row Level Security for videos, profiles, comments, likes, and subscriptions.
-- Supabase Storage for private video files and public thumbnails.
-- TUS resumable uploads for large video files.
+## Features
+
+- Home feed, category browsing, search, channels, subscriptions and Shorts.
+- Watch player with seek, volume, speed, captions, theater mode, fullscreen and picture-in-picture where supported.
+- Supabase Auth, private video storage, public thumbnails and resumable TUS uploads.
+- Comments, likes, playlists, Watch later, watch history and subscriber notifications.
+- Creator Studio: dashboard, content manager, video editor, channel analytics, comment moderation, manual WebVTT subtitles, channel customization, upload defaults, and status pages for monetization, copyright and licensed audio.
+- Responsive desktop and mobile layouts, mobile navigation, a dedicated five-section Studio mobile bar, installable PWA shell, and Android WebView wrapper.
+
+## Tech stack and security
+
+- Cloudflare Pages serves the static frontend and the `/api/config` Pages Function.
+- Supabase Auth and Postgres Row Level Security manage accounts and content.
+- Supabase Storage keeps original videos private and thumbnails public.
+- Only a Supabase publishable/anon key is sent to the browser. Never commit a service-role/secret key.
 
 ## Setup
-See [SETUP.md](./SETUP.md) for the Supabase SQL, Cloudflare Pages settings, and first deployment steps.
 
-The browser only receives the Supabase publishable/anon key. **Never add a Supabase service-role/secret key to this repository or frontend.**
-
-## UI reference
-The first layout is based on the YouTube and YouTube Studio HTML captures supplied for this project. The APK assets will be integrated after the APK is provided.
+Follow [SETUP.md](./SETUP.md). For an existing Supabase project, run the Creator Suite migration after your base schema. Shorts can use the RPC or the direct-query fallback in the app.
 
 ## Android app
 
-An optional Android WebView wrapper is in [android-wrapper](./android-wrapper/). It opens the deployed Bingus Tube website, supports the system file picker for video uploads, and supports full-screen HTML video. It uses a separate package ID and does not replace or repackage the official YouTube application.
+The Android wrapper in [android-wrapper](./android-wrapper/) provides a native file picker, fullscreen video, external-link handling, and Downloads integration. GitHub Actions builds a debug APK and publishes it as a workflow artifact.
 
-The supplied YouTube APK was inspected for its launcher resource; a launcher icon asset is included as a visual reference. A GitHub Actions workflow builds a debug APK and publishes it as a workflow artifact.
+## Supplied Android resources
+
+The provided `res.zip` was inspected and selected UI resources were integrated:
+- YouTube Sans Bold font (used for selected high-emphasis labels).
+- YouTube vector icon paths and raster icons for controls and navigation.
+- The play-mark asset used for the Bingus Tube brand mark.
+
+The app keeps Bingus Tube branding and its own Supabase backend. It does not import Google's private application code or Android system shaders.

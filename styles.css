@@ -564,3 +564,95 @@ body { font-family: Roboto, Arial, sans-serif; letter-spacing: 0; }
   .watch-title { margin-top: 14px; }
   .short-actions { gap: 14px; }
 }
+
+
+/* YouTube-style watch player */
+.yt-player {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  background: #000;
+  border-radius: 12px;
+  color: #fff;
+  outline: none;
+  isolation: isolate;
+}
+.yt-video {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  background: #000;
+  cursor: pointer;
+}
+.yt-big-play {
+  position: absolute;
+  z-index: 3;
+  left: 50%;
+  top: 50%;
+  width: 72px;
+  height: 52px;
+  display: grid;
+  place-items: center;
+  transform: translate(-50%, -50%);
+  border: 0;
+  border-radius: 12px;
+  background: rgba(0,0,0,.72);
+  color: #fff;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity .16s ease, background .16s ease;
+}
+.yt-player:not(.is-playing) .yt-big-play { opacity: 1; pointer-events: auto; }
+.yt-big-play:hover { background: #f00; }
+.yt-controls {
+  position: absolute;
+  z-index: 4;
+  inset: auto 0 0;
+  padding: 28px 12px 8px;
+  background: linear-gradient(transparent, rgba(0,0,0,.88));
+  opacity: 1;
+  transition: opacity .2s ease;
+}
+.yt-player.is-playing:not(:hover):not(:focus-within) .yt-controls { opacity: 0; }
+.yt-progress-wrap { position: relative; height: 14px; display: flex; align-items: center; cursor: pointer; }
+.yt-progress-wrap::before { content: ""; position: absolute; left: 0; right: 0; height: 3px; border-radius: 3px; background: rgba(255,255,255,.35); }
+.yt-progress-buffer { position: absolute; left: 0; height: 3px; width: 0; border-radius: 3px; background: rgba(255,255,255,.55); pointer-events: none; }
+.yt-progress {
+  position: relative;
+  z-index: 2;
+  width: 100%;
+  height: 14px;
+  margin: 0;
+  appearance: none;
+  -webkit-appearance: none;
+  background: transparent;
+  cursor: pointer;
+}
+.yt-progress::-webkit-slider-runnable-track { height: 3px; background: #ffffff55; border-radius: 3px; }
+.yt-progress::-moz-range-track { height: 3px; background: #ffffff55; border-radius: 3px; }
+.yt-progress::-webkit-slider-thumb { appearance: none; -webkit-appearance: none; width: 12px; height: 12px; margin-top: -4.5px; border-radius: 50%; background: #f00; }
+.yt-progress::-moz-range-thumb { width: 12px; height: 12px; border: 0; border-radius: 50%; background: #f00; }
+.yt-control-row { min-height: 36px; display: flex; align-items: center; gap: 8px; }
+.yt-control { width: 34px; height: 34px; flex: 0 0 34px; display: grid; place-items: center; border: 0; border-radius: 4px; background: transparent; color: #fff; cursor: pointer; }
+.yt-control:hover { background: rgba(255,255,255,.16); }
+.yt-time { color: #fff; font-size: 12px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.yt-spacer { flex: 1; }
+.yt-volume { width: 76px; accent-color: #fff; }
+.yt-speed { max-width: 76px; height: 30px; border: 0; border-radius: 4px; padding: 0 4px; color: #fff; background: transparent; font-size: 12px; }
+.yt-speed option { color: #fff; background: #222; }
+.yt-player:fullscreen { width: 100%; height: 100%; aspect-ratio: auto; border-radius: 0; }
+.yt-player:fullscreen .yt-video { width: 100%; height: 100%; }
+@media (hover: none) {
+  .yt-player.is-playing:not(:hover):not(:focus-within) .yt-controls { opacity: 1; }
+}
+@media (max-width: 600px) {
+  .yt-player { border-radius: 0; }
+  .yt-controls { padding: 24px 8px 7px; }
+  .yt-control-row { gap: 3px; }
+  .yt-volume { width: 48px; }
+  .yt-speed { max-width: 64px; }
+  .yt-time { font-size: 11px; }
+  .yt-big-play { width: 62px; height: 46px; }
+}

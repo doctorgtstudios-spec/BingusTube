@@ -36,6 +36,8 @@
     save: '<path d="M6 3h12v18l-6-4-6 4z"/>',
     check: '<path d="m5 12 4 4L19 6"/>',
     play: '<path d="m8 5 11 7-11 7z" fill="currentColor" stroke="none"/>',
+    pause: '<path d="M7 5h4v14H7zM15 5h4v14h-4z" fill="currentColor" stroke="none"/>',
+    fullscreen: '<path d="M8 3H3v5M16 3h5v5M3 16v5h5M21 16v5h-5"/>',
     close: '<path d="m6 6 12 12M18 6 6 18"/>',
     chevron: '<path d="m9 18 6-6-6-6"/>',
     settings: '<path d="M12 8.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7Z"/><path d="m19.4 15 .1.1-1.5 2.6-.2-.1a2 2 0 0 0-2 .2l-.2.1h-3l-.1-.2a2 2 0 0 0-1.8-1l-.2.1-2.6-1.5.1-.2a2 2 0 0 0-.2-2l-.1-.2v-3l.2-.1a2 2 0 0 0 1-1.8l-.1-.2 1.5-2.6.2.1a2 2 0 0 0 2-.2l.2-.1h3l.1.2a2 2 0 0 0 1.8 1l.2-.1 2.6 1.5-.1.2a2 2 0 0 0 .2 2l.1.2v3z"/>'
@@ -278,7 +280,7 @@
     const syncPlay = function () {
       const playing = !video.paused && !video.ended;
       frame.classList.toggle("is-playing", playing);
-      playButton.innerHTML = icon(playing ? "close" : "play", 22);
+      playButton.innerHTML = icon(playing ? "pause" : "play", 22);
       playButton.setAttribute("aria-label", playing ? "Pause video" : "Play video");
       bigPlay.innerHTML = icon("play", 42);
       bigPlay.setAttribute("aria-label", playing ? "Pause video" : "Play video");
@@ -421,7 +423,7 @@
           '<span class="yt-spacer"></span>' +
           '<select class="yt-speed" id="yt-speed" aria-label="Playback speed"><option value="0.25">0.25×</option><option value="0.5">0.5×</option><option value="0.75">0.75×</option><option value="1" selected>Normal</option><option value="1.25">1.25×</option><option value="1.5">1.5×</option><option value="1.75">1.75×</option><option value="2">2×</option></select>' +
           '<button class="yt-control" data-action="player-pip" aria-label="Picture in picture">' + icon("video", 20) + '</button>' +
-          '<button class="yt-control" data-action="player-fullscreen" aria-label="Full screen">' + icon("settings", 21) + '</button>' +
+          '<button class="yt-control" data-action="player-fullscreen" aria-label="Full screen">' + icon("fullscreen", 21) + '</button>' +
         '</div>' +
       '</div></div>' +
       '<h1 class="watch-title">' + esc(video.title) + '</h1>' +

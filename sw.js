@@ -1,12 +1,22 @@
-const CACHE_NAME = "bingustube-shell-v1";
+const CACHE_NAME = "bingustube-shell-v2";
 const APP_SHELL = ["/", "/styles.css", "/app.js", "/favicon.svg", "/manifest.webmanifest"];
 
 self.addEventListener("install", (event) => {
-  event.waitUntil(caches.open(CACHE_NAME).then((cache) => cache.addAll(APP_SHELL)).then(() => self.skipWaiting()));
+  event.waitUntil(
+    caches.open(CACHE_NAME)
+      .then((cache) => cache.addAll(APP_SHELL))
+      .then(() => self.skipWaiting())
+  );
 });
 
 self.addEventListener("activate", (event) => {
-  event.waitUntil(caches.keys().then((keys) => Promise.all(keys.filter((key) => key.startsWith("bingustube-shell-") && key !== CACHE_NAME).map((key) => caches.delete(key)))).then(() => self.clients.claim()));
+  event.waitUntil(
+    caches.keys()
+      .then((keys) => Promise.all(keys
+        .filter((key) => key.startsWith("bingustube-shell-") && key !== CACHE_NAME)
+        .map((key) => caches.delete(key))))
+      .then(() => self.clients.claim())
+  );
 });
 
 self.addEventListener("fetch", (event) => {
@@ -15,21 +25,27 @@ self.addEventListener("fetch", (event) => {
   if (request.method !== "GET" || url.origin !== self.location.origin || url.pathname.startsWith("/api/")) return;
 
   if (request.mode === "navigate") {
-    event.respondWith(fetch(request).then((response) => {
-      if (response.ok) caches.open(CACHE_NAME).then((cache) => cache.put("/", response.clone()));
-      return response;
-    }).catch(async () => (await caches.match(request)) || (await caches.match("/"))));
+    event.respondWith(
+      fetch(request).then((response) => {
+        if (response.ok) {
+          const clone = response.clone();
+          caches.open(CACHE_NAME).then((cache) => cache.put("/", clone));
+        }
+        return response;
+      }).catch(async () => (await caches.match(request)) || (await caches.match("/")))
+    );
     return;
   }
 
   if (APP_SHELL.includes(url.pathname)) {
-    event.respondWith(caches.open(CACHE_NAME).then(async (cache) => {
-      const cached = await cache.match(request);
-      const refresh = fetch(request).then((response) => {
-        if (response.ok) cache.put(request, response.clone());
+    event.respondWith(
+      fetch(request).then((response) => {
+        if (response.ok) {
+          const clone = response.clone();
+          caches.open(CACHE_NAME).then((cache) => cache.put(request, clone));
+        }
         return response;
-      }).catch(() => cached);
-      return cached || refresh;
-    }));
+      }).catch(async () => await caches.match(request))
+    );
   }
 });

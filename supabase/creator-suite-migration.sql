@@ -20,7 +20,7 @@ alter table public.playlists enable row level security;
 
 drop policy if exists "Public playlists and owner can read" on public.playlists;
 create policy "Public playlists and owner can read" on public.playlists
-for select to anon, authenticated using (visibility = 'public' or user_id = auth.uid());
+for select to anon, authenticated using (visibility in ('public','unlisted') or user_id = auth.uid());
 
 drop policy if exists "Users create their own playlists" on public.playlists;
 create policy "Users create their own playlists" on public.playlists
@@ -46,14 +46,14 @@ alter table public.playlist_videos enable row level security;
 drop policy if exists "Playlist items visible with playlist" on public.playlist_videos;
 create policy "Playlist items visible with playlist" on public.playlist_videos
 for select to anon, authenticated using (
-  exists (select 1 from public.playlists p where p.id = playlist_id and (p.visibility = 'public' or p.user_id = auth.uid()))
+  exists (select 1 from public.playlists p where p.id = playlist_id and (p.visibility in ('public','unlisted') or p.user_id = auth.uid()))
 );
 
 drop policy if exists "Playlist owners add visible videos" on public.playlist_videos;
 create policy "Playlist owners add visible videos" on public.playlist_videos
 for insert to authenticated with check (
   exists (select 1 from public.playlists p where p.id = playlist_id and p.user_id = auth.uid())
-  and exists (select 1 from public.videos v where v.id = video_id and v.status = 'published' and v.visibility in ('public','unlisted'))
+  and exists (select 1 from public.videos v where v.id = video_id and v.status = 'published' and v.visibility = 'public')
 );
 
 drop policy if exists "Playlist owners remove items" on public.playlist_videos;
@@ -128,10 +128,14 @@ drop policy if exists "Users mark their notifications read" on public.notificati
 create policy "Users mark their notifications read" on public.notifications
 for update to authenticated using (recipient_id = auth.uid()) with check (recipient_id = auth.uid());
 
-grant select, insert, update, delete on public.playlists, public.playlist_videos to authenticated;
-grant select, insert, update, delete on public.video_captions to authenticated;
+grant select on public.playlists, public.playlist_videos to anon, authenticated;
+grant insert, update, delete on public.playlists, public.playlist_videos to authenticated;
+grant select on public.video_captions to anon, authenticated;
+grant insert, update, delete on public.video_captions to authenticated;
 grant select on public.analytics_events to authenticated;
-grant select, update on public.notifications to authenticated;
+grant select on public.notifications to authenticated;
+revoke update on public.notifications from authenticated;
+grant update (read_at) on public.notifications to authenticated;
 grant usage, select on sequence public.analytics_events_id_seq to authenticated;
 
 -- Views are still counted by the existing RPC; this also records the day-by-day
@@ -169,9 +173,17 @@ language plpgsql
 security definer
 set search_path = public, pg_temp
 as $$
+declare should_notify boolean := false;
 begin
-  if new.status = 'published' and new.visibility = 'public'
-     and (tg_op = 'INSERT' or old.status is distinct from 'published' or old.visibility is distinct from 'public') then
+  if new.status = 'published' and new.visibility = 'public' then
+    if tg_op = 'INSERT' then
+      should_notify := true;
+    else
+      should_notify := old.status is distinct from 'published' or old.visibility is distinct from 'public';
+    end if;
+  end if;
+
+  if should_notify then
     insert into public.notifications(recipient_id, actor_id, type, video_id, message)
     select s.subscriber_id, new.user_id, 'new_video', new.id,
       coalesce(p.display_name, p.username, 'A channel') || ' uploaded ' || new.title

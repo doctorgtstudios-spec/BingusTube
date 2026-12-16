@@ -463,3 +463,104 @@ svg { flex: 0 0 auto; }
     flex-basis: calc(100dvh - 56px - 58px - env(safe-area-inset-bottom));
   }
 }
+
+
+/* YouTube interface refinement */
+:root {
+  --bg: #0f0f0f;
+  --panel: #212121;
+  --panel-raised: #272727;
+  --panel-hover: #3a3a3a;
+  --text: #f1f1f1;
+  --muted: #aaa;
+  --line: #303030;
+  font-family: Roboto, Arial, sans-serif;
+}
+body { font-family: Roboto, Arial, sans-serif; letter-spacing: 0; }
+.app-header {
+  height: 56px;
+  padding-inline: 16px 24px;
+  gap: 24px;
+  background: #0f0f0f;
+}
+.header-left { width: 216px; gap: 16px; }
+.brand { font-size: 18px; font-weight: 700; letter-spacing: -.45px; }
+.search-wrap { max-width: 640px; flex-basis: 560px; gap: 0; }
+.search-box {
+  height: 40px;
+  border: 1px solid #303030;
+  border-radius: 40px 0 0 40px;
+  padding-inline: 18px;
+  background: #121212;
+  box-shadow: inset 0 1px 2px #000;
+}
+.search-submit {
+  width: 64px;
+  height: 40px;
+  border: 1px solid #303030;
+  border-left: 0;
+  border-radius: 0 40px 40px 0;
+  background: #222;
+}
+.header-right { gap: 16px; }
+.create-button { min-height: 36px; padding: 8px 14px; background: #272727; }
+.sidebar { padding: 12px 12px 24px; }
+.sidebar-link { min-height: 40px; border-radius: 10px; gap: 22px; }
+.sidebar-link.active { background: #272727; font-weight: 500; }
+.main-content { padding: 80px 24px 40px; }
+.chip-row { gap: 12px; padding-bottom: 20px; }
+.chip { min-height: 32px; padding: 7px 12px; border-radius: 8px; font-size: 14px; font-weight: 500; }
+.video-grid { gap: 38px 16px; }
+.video-thumb { border-radius: 12px; }
+.video-meta { gap: 12px; padding-top: 12px; }
+.avatar { flex-shrink: 0; }
+.video-title { font-size: 16px; line-height: 1.35; font-weight: 500; margin-bottom: 5px; }
+.video-channel, .video-stats { font-size: 12px; line-height: 1.5; }
+.watch-layout { gap: 24px; }
+.player-frame { border-radius: 12px; }
+.watch-title { font-size: 20px; line-height: 1.4; font-weight: 600; }
+.channel-inline { gap: 12px; }
+.subscribe-button { border-radius: 20px; min-height: 36px; padding: 0 16px; }
+.action-pills { gap: 8px; }
+.action-pill { min-height: 36px; border-radius: 20px; padding: 0 14px; background: #272727; }
+.description-box { border-radius: 12px; background: #272727; }
+.comment-heading { font-size: 20px; font-weight: 500; }
+.short-item { background: #000; }
+.short-action { transition: transform .12s ease; }
+.short-action:hover { transform: scale(1.06); }
+.mobile-bottom-bar { background: #0f0f0f; border-top-color: transparent; }
+@media (min-width: 1501px) {
+  .video-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+@media (max-width: 1150px) {
+  .main-content { padding-inline: 22px; }
+  .header-left { width: 190px; }
+}
+@media (max-width: 860px) {
+  .app-header { gap: 12px; padding-inline: 12px; }
+  .header-left { width: auto; gap: 8px; }
+  .search-wrap { flex: 1 1 auto; }
+  .main-content { padding-inline: 16px; }
+  .video-grid { gap: 28px 12px; }
+}
+@media (max-width: 600px) {
+  .app-header { padding-inline: 8px; gap: 8px; }
+  .search-wrap { max-width: none; }
+  .search-submit { width: 42px; }
+  .main-content, .app-shell.collapsed .main-content { padding-inline: 12px; }
+  .video-thumb { border-radius: 0; }
+  .video-meta { padding-inline: 2px; }
+  .video-title { font-size: 14px; line-height: 1.4; }
+  .watch-layout { margin-inline: -12px; }
+  .player-frame { border-radius: 0; }
+  .watch-layout > section > .watch-title,
+  .watch-layout > section > .watch-toolbar,
+  .watch-layout > section > .description-box,
+  .watch-layout > section > .comment-heading,
+  .watch-layout > section > .comment-form,
+  .watch-layout > section > .comments-list,
+  .watch-layout > section > .video-channel { margin-left: 12px; margin-right: 12px; }
+  .watch-layout > section > .player-frame { margin: 0; }
+  .watch-title { margin-top: 14px; }
+  .short-actions { gap: 14px; }
+}

@@ -986,7 +986,6 @@
       if (path === "/watch") return await renderWatch();
       if (path === "/playlist") return await renderPlaylist();
       if (path === "/feed/playlists") return await renderPlaylists();
-      if (path === "/playlist") return await renderPlaylist();
       if (path.startsWith("/@")) return await renderChannel();
       if (path === "/results") return await renderSearch();
       if (path === "/signin" || path === "/signup") return await renderAuth();

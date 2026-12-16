@@ -91,7 +91,7 @@
   }
 
   function brand() {
-    return '<a class="brand" href="/" data-link><span class="brand-mark"><span></span></span><span>Bingus Tube</span></a>';
+    return '<a class="brand" href="/" data-link><span class="brand-mark"><img src="/assets/icons-raster/youtube-mark.png" width="36" height="36" alt="" aria-hidden="true"></span><span>Bingus Tube</span></a>';
   }
 
   function navItem(path, label, name, active) {

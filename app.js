@@ -298,7 +298,7 @@
     let videos = [];
     let error = null;
     try { videos = await fetchFeed({ category: chosen }); } catch (e) { error = e; }
-    const chips = '<div class="chip-row">' + categories.map(function (item) {
+    const chips = '<div class="chip-row"><a class="chip feed-chip" href="/feed/subscriptions" data-link>Subscriptions</a>' + categories.map(function (item) {
       return '<a class="chip ' + (chosen === item ? "active" : "") + '" href="' + (item === "All" ? "/" : "/?category=" + encodeURIComponent(item)) + '" data-link>' + esc(item) + '</a>';
     }).join("") + '</div>';
     let body;

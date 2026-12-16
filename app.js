@@ -326,11 +326,6 @@
       video.muted = video.volume === 0;
       syncMute();
     });
-    mute.addEventListener("click", function () {
-      video.muted = !video.muted;
-      if (!video.muted && video.volume === 0) video.volume = 0.7;
-      syncMute();
-    });
     document.getElementById("yt-speed").addEventListener("change", function (event) {
       video.playbackRate = Number(event.target.value);
     });

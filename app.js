@@ -396,10 +396,11 @@
     } catch (e) { console.warn("Could not load engagement counts", e); }
 
     const commentsResult = await state.db.from("comments")
-      .select("id,content,created_at,user_id,profiles(username,display_name,avatar_url)")
+      .select("id,content,created_at,user_id,profiles(username,display_name,avatar_url)", { count: "exact" })
       .eq("video_id", id).order("created_at", { ascending: false }).limit(80);
     const comments = commentsResult.data || [];
-    const next = await fetchFeed({ limit: 8 }).catch(function () { return []; });
+    let next = await fetchFeed({ category: video.category, limit: 12 }).catch(function () { return []; });
+    if (!next.length) next = await fetchFeed({ limit: 12 }).catch(function () { return []; });
     const commentList = comments.length ? comments.map(function (comment) {
       return '<div class="comment">' + avatar(comment.profiles) + '<div class="comment-body"><strong>' + esc((comment.profiles && (comment.profiles.display_name || comment.profiles.username)) || "Bingus Tube user") + '</strong><span class="comment-time">' + timeAgo(comment.created_at) + '</span><p>' + esc(comment.content) + '</p></div></div>';
     }).join("") : '<p class="video-channel">No comments yet.</p>';
@@ -429,7 +430,7 @@
       '<button class="action-pill" data-action="share" data-url="' + esc(location.href) + '">' + icon("share", 18) + ' Share</button>' +
       '<button class="action-pill" data-action="watch-later" data-video="' + esc(id) + '">' + icon("clock", 18) + ' Save</button></div></div>' +
       '<div class="description-box"><strong>' + formatViews(video.view_count) + ' · ' + timeAgo(video.published_at || video.created_at) + '</strong><br>' + esc(video.description || "No description added.") + '</div>' +
-      '<h2 class="comment-heading">' + comments.length + ' Comments</h2>' +
+      '<h2 class="comment-heading">' + Number(commentsResult.count == null ? comments.length : commentsResult.count).toLocaleString() + ' Comments</h2>' +
       (canInteract ? '<form class="comment-form" data-form="comment"><input type="hidden" name="video_id" value="' + esc(id) + '"><input id="comment-field" name="content" maxlength="5000" placeholder="Add a comment…" required><button class="primary-button" type="submit">Comment</button></form>' :
         '<p class="video-channel"><a href="/signin" data-link>Sign in</a> to leave a comment.</p>') +
       '<div class="comments-list">' + commentList + '</div>' +
@@ -445,11 +446,9 @@
 
   async function renderChannel() {
     const handle = decodeURIComponent(location.pathname.slice(2)).toLowerCase();
+    const tab = new URLSearchParams(location.search).get("tab") || "videos";
     const profileResult = await state.db.from("profiles").select("*").eq("username", handle).maybeSingle();
-    if (profileResult.error || !profileResult.data) {
-      shell(emptyState("Channel not found", "There is no Bingus Tube channel with that handle."));
-      return;
-    }
+    if (profileResult.error || !profileResult.data) { shell(emptyState("Channel not found", "There is no Bingus Tube channel with that handle.")); return; }
     const profile = profileResult.data;
     const videosResult = await state.db.from("videos")
       .select("id,user_id,title,description,thumbnail_path,duration,view_count,created_at,published_at,profiles!videos_user_id_fkey(username,display_name,avatar_url)")
@@ -463,12 +462,18 @@
       const sub = await state.db.from("subscriptions").select("channel_id").eq("subscriber_id", state.user.id).eq("channel_id", profile.id).maybeSingle();
       subscribed = !!sub.data;
     }
-    const content = '<div class="channel-banner"></div><div class="channel-identity">' + avatar(profile) +
-      '<div><h1>' + esc(profile.display_name || profile.username) + '</h1><p>@' + esc(profile.username) + ' · ' + subscribers.toLocaleString() + ' subscribers · ' + videos.length + ' videos</p></div>' +
+    const aboutText = profile.description || profile.about || profile.bio || "";
+    const tabs = '<nav class="channel-tabs" aria-label="Channel navigation">' +
+      '<a class="channel-tab ' + (tab !== "about" ? "active" : "") + '" href="/@' + encodeURIComponent(handle) + '?tab=videos" data-link>Videos</a>' +
+      '<a class="channel-tab ' + (tab === "about" ? "active" : "") + '" href="/@' + encodeURIComponent(handle) + '?tab=about" data-link>About</a></nav>';
+    const heading = '<div class="channel-banner"></div><div class="channel-identity">' + avatar(profile) +
+      '<div class="channel-details"><h1>' + esc(profile.display_name || profile.username) + '</h1><p>@' + esc(profile.username) + ' · ' + subscribers.toLocaleString() + ' subscribers · ' + videos.length + ' videos</p></div>' +
       (state.user && state.user.id !== profile.id ? '<button class="subscribe-button ' + (subscribed ? "subscribed" : "") + '" data-action="subscribe" data-channel="' + esc(profile.id) + '">' + (subscribed ? "Subscribed" : "Subscribe") + '</button>' : '') +
-      '</div><div class="channel-tabs"><button class="channel-tab active">Videos</button><button class="channel-tab">About</button></div>' +
-      (videos.length ? '<div class="video-grid">' + videos.map(videoCard).join("") + '</div>' : emptyState("No videos yet", "This channel hasn't published any public videos."));
-    shell(content);
+      '</div>';
+    const body = tab === "about"
+      ? '<section class="channel-about"><h2>About</h2><p>' + esc(aboutText || "This channel hasn\'t added a description yet.") + '</p><div class="channel-about-stat">' + icon("video", 18) + ' ' + videos.length + ' public videos</div><div class="channel-about-stat">' + icon("you", 18) + ' ' + subscribers.toLocaleString() + ' subscribers</div></section>'
+      : (videos.length ? '<div class="video-grid">' + videos.map(videoCard).join("") + '</div>' : emptyState("No videos yet", "This channel hasn\'t published any public videos."));
+    shell('<div class="channel-page">' + heading + tabs + body + '</div>');
   }
 
   async function renderStudio() {

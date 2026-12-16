@@ -856,3 +856,60 @@ body { font-family: Roboto, Arial, sans-serif; letter-spacing: 0; }
   .studio-page-heading { flex-direction: column; }
   .studio-page-heading > .primary-button, .studio-page-heading > .secondary-button { align-self: flex-start; }
 }
+
+
+/* Native-app style Studio tabs on narrow screens */
+.studio-mobile-nav { display: none; }
+@media (max-width: 700px) {
+  .studio-shell-page .main-content { padding-bottom: calc(92px + env(safe-area-inset-bottom)); }
+  .studio-shell-page .studio-nav { display: none; }
+  .studio-mobile-nav {
+    position: fixed;
+    z-index: 55;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    display: grid;
+    grid-template-columns: repeat(5,minmax(0,1fr));
+    align-items: center;
+    min-height: calc(62px + env(safe-area-inset-bottom));
+    padding: 5px 5px calc(5px + env(safe-area-inset-bottom));
+    background: #0f0f0f;
+    border-top: 1px solid #252525;
+  }
+  .studio-mobile-item {
+    min-width: 0;
+    height: 48px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    color: #aaa;
+    font-size: 10px;
+    white-space: nowrap;
+  }
+  .studio-mobile-item.active { color: #fff; }
+  .studio-mobile-item.active svg { stroke-width: 2.4; }
+  .studio-mobile-item span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+  .studio-shell-page .studio-page-heading { margin-top: 0; }
+}
+@media (min-width: 701px) {
+  .studio-mobile-nav { display: none !important; }
+}
+
+/* Player and feed resource controls for mobile GPUs */
+.short-item, .video-card, .studio-card { contain: layout paint; }
+.short-player { will-change: auto; }
+@media (max-width: 700px) {
+  .video-card:hover .video-thumb { border-radius: 0; }
+  .yt-player { touch-action: manipulation; }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    scroll-behavior: auto !important;
+    animation-duration: .01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: .01ms !important;
+  }
+}

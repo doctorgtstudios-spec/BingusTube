@@ -830,7 +830,7 @@
       '<option value="public"' + (defaults.visibility === "public" || !defaults.visibility ? " selected" : "") + '>Public</option>' +
       '<option value="unlisted"' + (defaults.visibility === "unlisted" ? " selected" : "") + '>Unlisted</option>' +
       '<option value="private"' + (defaults.visibility === "private" ? " selected" : "") + '>Private</option></select></div>' +
-      '<div class="field"><label for="upload-status">Publishing</label><select id="upload-status" name="status"><option value="published">Publish now</option><option value="draft">Save as draft</option></select></div>' +
+      '<div class="field"><label for="upload-publish">Publishing</label><select id="upload-publish" name="status"><option value="published">Publish now</option><option value="draft">Save as draft</option></select></div>' +
       '<div class="notice">Large videos use resumable uploads. Upload limits still depend on the maximum file size configured in your Supabase project.</div>' +
       '<div id="upload-status" class="video-channel" aria-live="polite"></div><div class="progress-track"><div id="upload-progress" class="progress-fill"></div></div>' +
       '<button class="primary-button" id="upload-submit" type="submit">Upload</button></form></div>';
@@ -1117,7 +1117,7 @@
   async function handleStudioCaption(form) {
     const vtt = form.elements.vtt.value.trim();
     const language = form.elements.language.value.trim();
-    if (!/^WEBVTT(?:\\s|$)/.test(vtt)) { toast("Caption text must begin with WEBVTT."); return; }
+    if (!/^WEBVTT(?:\s|$)/.test(vtt)) { toast("Caption text must begin with WEBVTT."); return; }
     const payload = {
       video_id: form.elements.video_id.value,
       user_id: state.user.id,
@@ -1362,7 +1362,44 @@
     const button = event.target.closest("[data-action]");
     if (!button) return;
     const action = button.dataset.action;
-    if (action === "sidebar-toggle") {
+    if (action === "notifications-toggle") {
+      await showNotifications();
+    } else if (action === "notification-read") {
+      await state.db.from("notifications").update({ read_at: new Date().toISOString() }).eq("id", button.dataset.notification).eq("recipient_id", state.user.id);
+      const pop = document.getElementById("notification-popover"); if (pop) pop.classList.remove("open");
+      await updateNotificationCount(); await showNotifications();
+    } else if (action === "notification-mark-all") {
+      await state.db.from("notifications").update({ read_at: new Date().toISOString() }).eq("recipient_id", state.user.id).is("read_at", null);
+      const pop = document.getElementById("notification-popover"); if (pop) pop.classList.remove("open");
+      await updateNotificationCount(); await showNotifications();
+    } else if (action === "playlist-open") {
+      await openPlaylistDialog(button.dataset.video);
+    } else if (action === "playlist-modal-close") {
+      const modal = document.getElementById("playlist-modal"); if (modal) modal.remove();
+    } else if (action === "playlist-remove-video") {
+      const removed = await state.db.from("playlist_videos").delete().eq("playlist_id", button.dataset.playlist).eq("video_id", button.dataset.video);
+      if (removed.error) toast(removed.error.message); else renderPlaylist();
+    } else if (action === "playlist-delete") {
+      if (confirm("Delete this playlist?")) {
+        const deleted = await state.db.from("playlists").delete().eq("id", button.dataset.playlist).eq("user_id", state.user.id);
+        if (deleted.error) toast(deleted.error.message); else navigate("/feed/playlists");
+      }
+    } else if (action === "studio-delete-comment") {
+      if (confirm("Remove this comment from your video?")) {
+        const deleted = await state.db.from("comments").delete().eq("id", button.dataset.comment);
+        if (deleted.error) toast(deleted.error.message); else { toast("Comment removed."); renderStudio(); }
+      }
+    } else if (action === "player-theater") {
+      const layout = document.querySelector(".watch-layout");
+      if (layout) { layout.classList.toggle("theater-mode"); button.classList.toggle("selected", layout.classList.contains("theater-mode")); }
+    } else if (action === "player-captions") {
+      const player = document.getElementById("yt-video");
+      if (player && player.textTracks.length) {
+        const enabled = Array.from(player.textTracks).some(function (track) { return track.mode === "showing"; });
+        Array.from(player.textTracks).forEach(function (track) { track.mode = enabled ? "disabled" : "showing"; });
+        button.classList.toggle("selected", !enabled);
+      } else toast("No subtitle tracks are available for this video.");
+    } else if (action === "sidebar-toggle") {
       const shellNode = document.getElementById("shell");
       if (window.innerWidth <= 600) shellNode.classList.toggle("mobile-nav-open");
       else {
@@ -1473,6 +1510,18 @@
       await handlePasswordReset(form);
     } else if (form.dataset.form === "upload") {
       await handleUpload(form).catch(function () {});
+    } else if (form.dataset.form === "studio-video") {
+      await handleStudioVideoSave(form);
+    } else if (form.dataset.form === "studio-profile") {
+      await handleStudioProfile(form);
+    } else if (form.dataset.form === "studio-caption") {
+      await handleStudioCaption(form);
+    } else if (form.dataset.form === "studio-settings") {
+      await handleStudioSettings(form);
+    } else if (form.dataset.form === "create-playlist") {
+      await handleCreatePlaylist(form);
+    } else if (form.dataset.form === "playlist-save") {
+      await handlePlaylistSave(form);
     }
   });
 

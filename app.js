@@ -651,12 +651,101 @@
     shell(studioFrame(tab, content), "studio-shell-page");
   }
 
+  async function renderPlaylists() {
+    if (!state.user) { navigate("/signin"); return; }
+    const result = await state.db.from("playlists").select("*").eq("user_id", state.user.id).order("updated_at", { ascending: false });
+    if (result.error) {
+      shell(emptyState("Playlists unavailable", esc(result.error.message) + " Run the Creator Suite database migration to enable playlists."));
+      return;
+    }
+    const lists = await Promise.all((result.data || []).map(async function (playlist) {
+      const items = await state.db.from("playlist_videos").select("video_id", { count: "exact", head: true }).eq("playlist_id", playlist.id);
+      return '<a class="playlist-card" href="/playlist?id=' + encodeURIComponent(playlist.id) + '" data-link><span class="playlist-art">' + icon("play",32) + '<small>' + Number(items.count || 0) + ' videos</small></span><span><strong>' + esc(playlist.title) + '</strong><small>' + esc(playlist.visibility) + ' · Updated ' + timeAgo(playlist.updated_at) + '</small></span></a>';
+    }));
+    const content = '<div class="page-heading"><h1>Playlists</h1></div><form class="playlist-create-form" data-form="create-playlist"><input name="title" maxlength="150" placeholder="New playlist name" required><select name="visibility"><option value="public">Public</option><option value="unlisted">Unlisted</option><option value="private">Private</option></select><button class="primary-button" type="submit">Create playlist</button></form>' +
+      (lists.length ? '<div class="playlist-grid">' + lists.join("") + '</div>' : emptyState("Create your first playlist", "Collect videos into playlists and share them with viewers."));
+    shell(content);
+  }
+
+  async function renderPlaylist() {
+    const id = new URLSearchParams(location.search).get("id");
+    if (!id) { shell(emptyState("Playlist not found", "This playlist link is missing an ID.")); return; }
+    const result = await state.db.from("playlists").select("*").eq("id", id).maybeSingle();
+    if (result.error || !result.data) { shell(emptyState("Playlist unavailable", "It may be private or have been removed.")); return; }
+    const playlist = result.data;
+    const owner = !!state.user && state.user.id === playlist.user_id;
+    const entries = await state.db.from("playlist_videos").select("video_id,added_at").eq("playlist_id", id).order("added_at", { ascending: true });
+    const ids = (entries.data || []).map(function (entry) { return entry.video_id; });
+    let videos = [];
+    if (ids.length) {
+      const fetched = await state.db.from("videos").select("id,user_id,title,description,thumbnail_path,duration,view_count,created_at,published_at,profiles!videos_user_id_fkey(username,display_name,avatar_url)").in("id", ids).eq("status", "published");
+      const map = new Map((fetched.data || []).map(function (video) { return [video.id, video]; }));
+      videos = ids.map(function (videoId) { return map.get(videoId); }).filter(Boolean);
+    }
+    const rows = videos.map(function (video) {
+      return '<div class="playlist-video-row">' + videoCard(video) + (owner ? '<button class="text-button danger" data-action="playlist-remove-video" data-playlist="' + esc(id) + '" data-video="' + esc(video.id) + '">Remove</button>' : '') + '</div>';
+    }).join("");
+    shell('<div class="playlist-page"><div class="playlist-hero"><span class="playlist-art">' + icon("play",42) + '<small>' + videos.length + ' videos</small></span><div><h1>' + esc(playlist.title) + '</h1><p>' + esc(playlist.description || "Playlist") + ' · ' + esc(playlist.visibility) + '</p></div></div>' +
+      (owner ? '<div class="playlist-owner-actions"><button class="secondary-button" data-action="playlist-delete" data-playlist="' + esc(id) + '">Delete playlist</button></div>' : '') +
+      (rows || emptyState("This playlist is empty", "Add videos using Save to playlist on a watch page.")) + '</div>');
+  }
+
+  async function openPlaylistDialog(videoId) {
+    if (!state.user) { navigate("/signin"); return; }
+    const result = await state.db.from("playlists").select("id,title").eq("user_id", state.user.id).order("title");
+    if (result.error) { toast("Playlists are unavailable. Run the Creator Suite database migration."); return; }
+    if (!result.data || !result.data.length) {
+      toast("Create a playlist first from You → Playlists.");
+      navigate("/feed/playlists");
+      return;
+    }
+    const existing = await state.db.from("playlist_videos").select("playlist_id").eq("video_id", videoId);
+    const selected = new Set((existing.data || []).map(function (item) { return item.playlist_id; }));
+    const modal = document.createElement("div");
+    modal.className = "modal-backdrop";
+    modal.id = "playlist-modal";
+    modal.innerHTML = '<form class="modal-card" data-form="playlist-save"><div class="modal-heading"><h2>Save to playlist</h2><button class="icon-button" type="button" data-action="playlist-modal-close" aria-label="Close">' + icon("close",20) + '</button></div>' +
+      '<input type="hidden" name="video_id" value="' + esc(videoId) + '">' +
+      result.data.map(function (p) { return '<label class="playlist-check"><input type="checkbox" name="playlist_id" value="' + esc(p.id) + '"' + (selected.has(p.id) ? " checked" : "") + '><span>' + esc(p.title) + '</span></label>'; }).join("") +
+      '<div class="modal-actions"><a href="/feed/playlists" data-link>Manage playlists</a><button type="submit" class="primary-button">Done</button></div></form>';
+    document.body.appendChild(modal);
+  }
+
+  async function updateNotificationCount() {
+    if (!state.user) { state.unreadNotifications = 0; return; }
+    const result = await state.db.from("notifications").select("id", { count: "exact", head: true }).eq("recipient_id", state.user.id).is("read_at", null);
+    state.unreadNotifications = result.error ? 0 : Number(result.count || 0);
+  }
+
+  async function showNotifications() {
+    const pop = document.getElementById("notification-popover");
+    if (!pop) return;
+    if (pop.classList.contains("open")) { pop.classList.remove("open"); return; }
+    pop.innerHTML = '<div class="notification-heading"><strong>Notifications</strong><button class="text-button" data-action="notification-mark-all">Mark all as read</button></div><p class="studio-muted">Loading…</p>';
+    pop.classList.add("open");
+    const result = await state.db.from("notifications").select("id,message,read_at,created_at,video_id,type").eq("recipient_id", state.user.id).order("created_at", { ascending: false }).limit(25);
+    if (result.error) {
+      pop.innerHTML = '<div class="notification-heading"><strong>Notifications</strong></div><p class="studio-muted">Run the Creator Suite database migration to enable notifications.</p>';
+      return;
+    }
+    pop.innerHTML = '<div class="notification-heading"><strong>Notifications</strong><button class="text-button" data-action="notification-mark-all">Mark all as read</button></div>' +
+      ((result.data || []).length ? result.data.map(function (n) {
+        return '<div class="notification-row ' + (n.read_at ? "" : "unread") + '"><a href="' + (n.video_id ? '/watch?v=' + encodeURIComponent(n.video_id) : '/') + '" data-link>' +
+          '<strong>' + esc(n.message || "New activity") + '</strong><small>' + timeAgo(n.created_at) + '</small></a>' +
+          (!n.read_at ? '<button class="notification-read" data-action="notification-read" data-notification="' + esc(n.id) + '" aria-label="Mark as read">✓</button>' : '') + '</div>';
+      }).join("") : '<p class="studio-muted">You are all caught up.</p>');
+    await updateNotificationCount();
+    const badge = document.getElementById("notification-count");
+    if (badge) { badge.textContent = state.unreadNotifications > 9 ? "9+" : String(state.unreadNotifications); badge.hidden = !state.unreadNotifications; }
+  }
+
   async function renderLibrary() {
     const path = location.pathname;
     let videos = [];
     let title = "Your videos";
     let ids = [];
     if (!state.user && path === "/feed/subscriptions") { navigate("/signin"); return; }
+    if (path === "/feed/playlists") { await renderPlaylists(); return; }
     if (path === "/feed/history") {
       title = "Watch history";
       try { ids = JSON.parse(localStorage.getItem("bt-history") || "[]"); } catch (e) { ids = []; }
@@ -805,6 +894,7 @@
     const path = location.pathname;
     try {
       if (path === "/watch") return await renderWatch();
+      if (path === "/playlist") return await renderPlaylist();
       if (path.startsWith("/@")) return await renderChannel();
       if (path === "/results") return await renderSearch();
       if (path === "/signin" || path === "/signup") return await renderAuth();
@@ -969,6 +1059,104 @@
       if (thumbPath) await state.db.storage.from("video-thumbnails").remove([thumbPath]).catch(function () {});
       throw error;
     }
+  }
+
+  async function handleStudioVideoSave(form) {
+    const id = form.dataset.video;
+    const patch = {
+      title: form.elements.title.value.trim(),
+      description: form.elements.description.value.trim(),
+      visibility: form.elements.visibility.value,
+      category: form.elements.category.value,
+      status: form.elements.status.value
+    };
+    if (!patch.title) { toast("A title is required."); return; }
+    const file = form.elements.thumbnail.files[0];
+    if (file) {
+      if (!/^image\/(png|jpeg|webp)$/.test(file.type)) { toast("Use a PNG, JPEG, or WebP thumbnail."); return; }
+      const ext = file.type.split("/")[1].replace("jpeg","jpg");
+      const path = state.user.id + "/" + crypto.randomUUID() + "." + ext;
+      const uploaded = await state.db.storage.from("video-thumbnails").upload(path, file, { upsert: false, contentType: file.type });
+      if (uploaded.error) { toast(uploaded.error.message); return; }
+      patch.thumbnail_path = path;
+    }
+    const result = await state.db.from("videos").update(patch).eq("id", id).eq("user_id", state.user.id);
+    if (result.error) { toast(result.error.message); return; }
+    toast("Video details saved.");
+    navigate("/studio?tab=content");
+  }
+
+  async function handleStudioProfile(form) {
+    const patch = {
+      display_name: form.elements.display_name.value.trim(),
+      description: form.elements.description.value.trim(),
+      avatar_url: form.elements.avatar_url.value.trim() || null,
+      banner_url: form.elements.banner_url.value.trim() || null
+    };
+    if (!patch.display_name) { toast("Enter a channel name."); return; }
+    const result = await state.db.from("profiles").update(patch).eq("id", state.user.id);
+    if (result.error) { toast(result.error.message); return; }
+    await loadOwnProfile();
+    toast("Channel customization published.");
+    render();
+  }
+
+  async function handleStudioCaption(form) {
+    const vtt = form.elements.vtt.value.trim();
+    const language = form.elements.language.value.trim();
+    if (!/^WEBVTT(?:\\s|$)/.test(vtt)) { toast("Caption text must begin with WEBVTT."); return; }
+    const payload = {
+      video_id: form.elements.video_id.value,
+      user_id: state.user.id,
+      language: language,
+      label: form.elements.label.value.trim() || language,
+      vtt: vtt,
+      updated_at: new Date().toISOString()
+    };
+    const result = await state.db.from("video_captions").upsert(payload, { onConflict: "video_id,language" });
+    if (result.error) { toast(result.error.message); return; }
+    toast("Subtitle track saved.");
+    navigate("/studio?tab=subtitles&video=" + encodeURIComponent(payload.video_id));
+  }
+
+  async function handleStudioSettings(form) {
+    localStorage.setItem("bt-upload-defaults", JSON.stringify({
+      visibility: form.elements.visibility.value,
+      category: form.elements.category.value
+    }));
+    toast("Upload defaults saved on this device.");
+  }
+
+  async function handleCreatePlaylist(form) {
+    const title = form.elements.title.value.trim();
+    if (!title) return;
+    const result = await state.db.from("playlists").insert({
+      user_id: state.user.id,
+      title: title,
+      visibility: form.elements.visibility.value
+    }).select("id").single();
+    if (result.error) { toast(result.error.message); return; }
+    toast("Playlist created.");
+    navigate("/playlist?id=" + encodeURIComponent(result.data.id));
+  }
+
+  async function handlePlaylistSave(form) {
+    const videoId = form.elements.video_id.value;
+    const ids = Array.from(form.querySelectorAll('input[name="playlist_id"]:checked')).map(function (input) { return input.value; });
+    const owned = await state.db.from("playlists").select("id").eq("user_id", state.user.id);
+    const allowed = new Set((owned.data || []).map(function (p) { return p.id; }));
+    const current = await state.db.from("playlist_videos").select("playlist_id").eq("video_id", videoId);
+    const previous = (current.data || []).map(function (p) { return p.playlist_id; }).filter(function (id) { return allowed.has(id); });
+    const removeIds = previous.filter(function (id) { return !ids.includes(id); });
+    const addIds = ids.filter(function (id) { return allowed.has(id) && !previous.includes(id); });
+    if (removeIds.length) await state.db.from("playlist_videos").delete().eq("video_id", videoId).in("playlist_id", removeIds);
+    if (addIds.length) {
+      const added = await state.db.from("playlist_videos").insert(addIds.map(function (playlistId) { return { playlist_id: playlistId, video_id: videoId }; }));
+      if (added.error) { toast(added.error.message); return; }
+    }
+    const modal = document.getElementById("playlist-modal");
+    if (modal) modal.remove();
+    toast("Playlist selection saved.");
   }
 
   async function handleAuth(form) {

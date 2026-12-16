@@ -51,7 +51,26 @@
     settings: '<path d="M12 8.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7Z"/><path d="m19.4 15 .1.1-1.5 2.6-.2-.1a2 2 0 0 0-2 .2l-.2.1h-3l-.1-.2a2 2 0 0 0-1.8-1l-.2.1-2.6-1.5.1-.2a2 2 0 0 0-.2-2l-.1-.2v-3l.2-.1a2 2 0 0 0 1-1.8l-.1-.2 1.5-2.6.2.1a2 2 0 0 0 2-.2l.2-.1h3l.1.2a2 2 0 0 0 1.8 1l.2-.1 2.6 1.5-.1.2a2 2 0 0 0 .2 2l.1.2v3z"/>'
   };
 
+  const rasterIcons = {
+    search: "search.png",
+    you: "profile.png",
+    bell: "bell.png",
+    more: "more.png",
+    share: "share.png",
+    upload: "upload.png",
+    plus: "plus.png",
+    pause: "pause.png",
+    check: "check.png",
+    info: "info.png",
+    volumeOff: "volume-off.png",
+    download: "download.png"
+  };
+
   function icon(name, size = 22) {
+    const raster = rasterIcons[name];
+    if (raster) {
+      return '<img class="yt-raster-icon" src="/assets/icons-raster/' + raster + '" width="' + size + '" height="' + size + '" alt="" aria-hidden="true">';
+    }
     return '<svg width="' + size + '" height="' + size + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + (paths[name] || paths.more) + '</svg>';
   }
 
@@ -877,15 +896,32 @@
   }
 
   async function renderShorts() {
+    let shorts = [];
+    let rpcError = null;
     const result = await state.db.rpc("get_public_shorts");
-    if (result.error) {
-      shell(emptyState("Couldn't load Shorts", esc(result.error.message)));
-      return;
+    if (!result.error && Array.isArray(result.data)) {
+      shorts = result.data;
+    } else {
+      rpcError = result.error;
+      // The direct query avoids a stale/missing PostgREST RPC cache.
+      // It relies on the videos table's is_short column and normal RLS rules.
+      const direct = await state.db.from("videos")
+        .select("id,user_id,title,description,video_path,thumbnail_path,duration,view_count,created_at,published_at,profiles!videos_user_id_fkey(username,display_name,avatar_url)")
+        .eq("is_short", true)
+        .eq("status", "published")
+        .eq("visibility", "public")
+        .order("published_at", { ascending: false })
+        .limit(60);
+      if (direct.error) {
+        shell(emptyState("Couldn't load Shorts", esc(direct.error.message || (rpcError && rpcError.message) || "Shorts are unavailable.")));
+        return;
+      }
+      shorts = direct.data || [];
     }
-    const allShorts = Array.isArray(result.data) ? result.data : [];
+
     const memoryHint = Number(navigator.deviceMemory || 4);
     const maxShorts = memoryHint <= 4 ? 8 : (window.innerWidth <= 700 ? 12 : 20);
-    const shorts = allShorts.slice(0, maxShorts);
+    shorts = shorts.slice(0, maxShorts);
     if (!shorts.length) {
       shell(emptyState("No Shorts yet", "Vertical videos uploaded as Shorts will appear here.", state.user ? '<a class="primary-button" href="/upload" data-link>Upload a Short</a>' : ''));
       return;

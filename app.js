@@ -112,9 +112,25 @@
       '</aside>';
   }
 
+  function mobileBottomBar() {
+    const path = location.pathname;
+    const profileHref = state.profile && state.profile.username ? "/@" + state.profile.username : "/signin";
+    const profileLabel = state.profile && state.profile.username ? "You" : "Profile";
+    const profileIcon = state.profile && state.profile.avatar_url
+      ? '<img src="' + esc(state.profile.avatar_url) + '" alt="">'
+      : icon("you", 23);
+    return '<nav class="mobile-bottom-bar" aria-label="Mobile navigation">' +
+      '<a class="mobile-nav-item ' + (path === "/" ? "active" : "") + '" href="/" data-link>' + icon("home", 23) + '<span>Home</span></a>' +
+      '<a class="mobile-nav-item ' + (path === "/shorts" ? "active" : "") + '" href="/shorts" data-link>' + icon("shorts", 23) + '<span>Shorts</span></a>' +
+      '<a class="mobile-create" href="/upload" data-link aria-label="Create"><span>' + icon("upload", 25) + '</span></a>' +
+      '<a class="mobile-nav-item ' + (path === "/feed/subscriptions" ? "active" : "") + '" href="/feed/subscriptions" data-link>' + icon("subs", 23) + '<span>Subscriptions</span></a>' +
+      '<a class="mobile-nav-item ' + (path.startsWith("/@") || path === "/studio" ? "active" : "") + '" href="' + profileHref + '" data-link>' + (state.profile && state.profile.avatar_url ? '<span class="mobile-nav-avatar">' + profileIcon + '</span>' : profileIcon) + '<span>' + profileLabel + '</span></a>' +
+      '</nav>';
+  }
+
   function shell(content, className) {
     app.innerHTML = '<div id="shell" class="app-shell ' + (state.sidebarCollapsed ? "collapsed " : "") + (className || "") + '">' +
-      header() + sidebar() + '<main class="main-content">' + content + '</main><div id="toast-slot"></div></div>';
+      header() + sidebar() + '<main class="main-content">' + content + '</main>' + mobileBottomBar() + '<div id="toast-slot"></div></div>';
   }
 
   function toast(message) {

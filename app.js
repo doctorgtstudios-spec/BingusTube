@@ -256,6 +256,103 @@
     shell(content);
   }
 
+  function initWatchPlayer() {
+    const frame = document.getElementById("yt-player");
+    const video = document.getElementById("yt-video");
+    if (!frame || !video) return;
+    const playButton = document.getElementById("yt-play");
+    const bigPlay = frame.querySelector(".yt-big-play");
+    const progress = document.getElementById("yt-progress");
+    const current = document.getElementById("yt-current");
+    const duration = document.getElementById("yt-duration");
+    const volume = document.getElementById("yt-volume");
+    const mute = document.getElementById("yt-mute");
+    const buffer = document.getElementById("yt-buffer");
+    const time = function (value) {
+      if (!Number.isFinite(value)) return "0:00";
+      const s = Math.floor(value);
+      const h = Math.floor(s / 3600);
+      const m = Math.floor((s % 3600) / 60);
+      return h ? h + ":" + String(m).padStart(2, "0") + ":" + String(s % 60).padStart(2, "0") : m + ":" + String(s % 60).padStart(2, "0");
+    };
+    const syncPlay = function () {
+      const playing = !video.paused && !video.ended;
+      frame.classList.toggle("is-playing", playing);
+      playButton.innerHTML = icon(playing ? "close" : "play", 22);
+      playButton.setAttribute("aria-label", playing ? "Pause video" : "Play video");
+      bigPlay.innerHTML = icon("play", 42);
+      bigPlay.setAttribute("aria-label", playing ? "Pause video" : "Play video");
+    };
+    const syncMute = function () {
+      mute.innerHTML = icon(video.muted || video.volume === 0 ? "volumeOff" : "volume", 22);
+      mute.setAttribute("aria-label", video.muted ? "Unmute" : "Mute");
+      volume.value = video.muted ? "0" : String(video.volume);
+    };
+    const toggle = function () {
+      if (video.paused) video.play().catch(function () { toast("Tap play to start this video."); });
+      else video.pause();
+    };
+    playButton.addEventListener("click", toggle);
+    bigPlay.addEventListener("click", toggle);
+    video.addEventListener("click", toggle);
+    video.addEventListener("play", syncPlay);
+    video.addEventListener("pause", syncPlay);
+    video.addEventListener("ended", syncPlay);
+    video.addEventListener("loadedmetadata", function () {
+      duration.textContent = time(video.duration);
+      progress.max = "1000";
+    });
+    video.addEventListener("timeupdate", function () {
+      current.textContent = time(video.currentTime);
+      if (Number.isFinite(video.duration) && video.duration > 0 && !progress.matches(":active")) {
+        progress.value = String(Math.round(video.currentTime / video.duration * 1000));
+      }
+    });
+    video.addEventListener("progress", function () {
+      if (video.buffered.length && Number.isFinite(video.duration) && video.duration > 0) {
+        buffer.style.width = (video.buffered.end(video.buffered.length - 1) / video.duration * 100) + "%";
+      }
+    });
+    progress.addEventListener("input", function () {
+      if (Number.isFinite(video.duration)) {
+        video.currentTime = Number(progress.value) / 1000 * video.duration;
+        current.textContent = time(video.currentTime);
+      }
+    });
+    volume.addEventListener("input", function () {
+      video.volume = Number(volume.value);
+      video.muted = video.volume === 0;
+      syncMute();
+    });
+    mute.addEventListener("click", function () {
+      video.muted = !video.muted;
+      if (!video.muted && video.volume === 0) video.volume = 0.7;
+      syncMute();
+    });
+    document.getElementById("yt-speed").addEventListener("change", function (event) {
+      video.playbackRate = Number(event.target.value);
+    });
+    syncPlay();
+    syncMute();
+    frame.addEventListener("keydown", function (event) {
+      if (event.target.matches("input,select,button")) return;
+      if (event.code === "Space" || event.code === "KeyK") { event.preventDefault(); toggle(); }
+      else if (event.code === "ArrowRight") video.currentTime = Math.min(video.duration || Infinity, video.currentTime + 5);
+      else if (event.code === "ArrowLeft") video.currentTime = Math.max(0, video.currentTime - 5);
+      else if (event.code === "ArrowUp") { event.preventDefault(); video.volume = Math.min(1, video.volume + .05); video.muted = false; syncMute(); }
+      else if (event.code === "ArrowDown") { event.preventDefault(); video.volume = Math.max(0, video.volume - .05); syncMute(); }
+      else if (event.code === "KeyM") { video.muted = !video.muted; syncMute(); }
+      else if (event.code === "KeyF") toggleFullscreen();
+    });
+    function toggleFullscreen() {
+      if (document.fullscreenElement) document.exitFullscreen();
+      else if (frame.requestFullscreen) frame.requestFullscreen();
+      else if (video.webkitEnterFullscreen) video.webkitEnterFullscreen();
+    }
+    frame._toggleFullscreen = toggleFullscreen;
+    frame._video = video;
+  }
+
   async function renderWatch() {
     const id = new URLSearchParams(location.search).get("v");
     if (!id) { shell(emptyState("Video not found", "This watch link is missing a video ID.")); return; }
@@ -311,7 +408,22 @@
     }).join("") : '<p class="video-channel">No comments yet.</p>';
 
     const content = '<div class="watch-layout"><section>' +
-      '<div class="player-frame"><video controls autoplay playsinline preload="metadata" src="' + esc(signed.data.signedUrl) + '"></video></div>' +
+      '<div class="yt-player" id="yt-player" tabindex="0" aria-label="Video player">' +
+      '<video class="yt-video" id="yt-video" autoplay playsinline preload="metadata" poster="' + esc(thumbnailUrl(video)) + '" src="' + esc(signed.data.signedUrl) + '"></video>' +
+      '<button class="yt-big-play" data-action="player-toggle" aria-label="Play video">' + icon("play", 42) + '</button>' +
+      '<div class="yt-controls" id="yt-controls">' +
+        '<div class="yt-progress-wrap"><input class="yt-progress" id="yt-progress" type="range" min="0" max="1000" value="0" step="1" aria-label="Seek video"><div class="yt-progress-buffer" id="yt-buffer"></div></div>' +
+        '<div class="yt-control-row">' +
+          '<button class="yt-control" data-action="player-toggle" aria-label="Play or pause" id="yt-play">' + icon("play", 22) + '</button>' +
+          '<button class="yt-control" data-action="player-mute" aria-label="Mute" id="yt-mute">' + icon("volume", 22) + '</button>' +
+          '<input class="yt-volume" id="yt-volume" type="range" min="0" max="1" step="0.05" value="1" aria-label="Volume">' +
+          '<span class="yt-time"><span id="yt-current">0:00</span> / <span id="yt-duration">0:00</span></span>' +
+          '<span class="yt-spacer"></span>' +
+          '<select class="yt-speed" id="yt-speed" aria-label="Playback speed"><option value="0.25">0.25×</option><option value="0.5">0.5×</option><option value="0.75">0.75×</option><option value="1" selected>Normal</option><option value="1.25">1.25×</option><option value="1.5">1.5×</option><option value="1.75">1.75×</option><option value="2">2×</option></select>' +
+          '<button class="yt-control" data-action="player-pip" aria-label="Picture in picture">' + icon("video", 20) + '</button>' +
+          '<button class="yt-control" data-action="player-fullscreen" aria-label="Full screen">' + icon("settings", 21) + '</button>' +
+        '</div>' +
+      '</div></div>' +
       '<h1 class="watch-title">' + esc(video.title) + '</h1>' +
       '<div class="watch-toolbar"><div class="channel-inline">' + avatar(profile) +
       '<div><strong>' + esc(profile.display_name || profile.username || "Bingus Tube channel") + '</strong><small>' + subscriberCount.toLocaleString() + ' subscribers</small></div>' +
@@ -326,6 +438,7 @@
       '<div class="comments-list">' + commentList + '</div>' +
       '</section><aside class="watch-next">' + (next.filter(function (item) { return item.id !== video.id; }).map(compactCard).join("") || '') + '</aside></div>';
     shell(content);
+    initWatchPlayer();
     try {
       const ids = JSON.parse(localStorage.getItem("bt-history") || "[]").filter(function (x) { return x !== id; });
       ids.unshift(id);
@@ -958,6 +1071,31 @@
         if (navigator.share) await navigator.share({ title: document.title, url: url });
         else { await navigator.clipboard.writeText(url); toast("Link copied."); }
       } catch (e) { if (e.name !== "AbortError") toast("Couldn't share this link."); }
+    } else if (action === "player-toggle") {
+      const player = document.getElementById("yt-video");
+      if (player) {
+        if (player.paused) player.play().catch(function () {});
+        else player.pause();
+      }
+    } else if (action === "player-mute") {
+      const player = document.getElementById("yt-video");
+      if (player) {
+        player.muted = !player.muted;
+        if (!player.muted && player.volume === 0) player.volume = 0.7;
+        const volume = document.getElementById("yt-volume");
+        button.innerHTML = icon(player.muted ? "volumeOff" : "volume", 22);
+        button.setAttribute("aria-label", player.muted ? "Unmute" : "Mute");
+        if (volume) volume.value = player.muted ? "0" : String(player.volume);
+      }
+    } else if (action === "player-fullscreen") {
+      const frame = document.getElementById("yt-player");
+      if (frame && frame._toggleFullscreen) frame._toggleFullscreen();
+    } else if (action === "player-pip") {
+      const player = document.getElementById("yt-video");
+      if (player && document.pictureInPictureEnabled) {
+        if (document.pictureInPictureElement) document.exitPictureInPicture().catch(function () {});
+        else player.requestPictureInPicture().catch(function () { toast("Picture-in-picture isn't available for this video."); });
+      } else toast("Picture-in-picture isn't supported here.");
     } else if (action === "short-mute") {
       const item = button.closest(".short-item");
       const player = item && item.querySelector(".short-player");

@@ -476,34 +476,179 @@
     shell('<div class="channel-page">' + heading + tabs + body + '</div>');
   }
 
+  function studioFrame(tab, content) {
+    const links = [
+      ["dashboard","Dashboard"],["content","Content"],["analytics","Analytics"],["community","Community"],
+      ["subtitles","Subtitles"],["copyright","Copyright"],["earn","Earn"],["customization","Customization"],
+      ["settings","Settings"],["audio","Audio library"]
+    ];
+    const nav = links.map(function (item) {
+      return '<a class="studio-nav-link ' + (tab === item[0] ? "active" : "") + '" href="/studio?tab=' + item[0] + '" data-link>' + item[1] + '</a>';
+    }).join("");
+    return '<div class="studio-shell"><aside class="studio-nav"><div class="studio-nav-title">Channel dashboard</div>' + nav +
+      '<a class="studio-nav-back" href="/" data-link>Return to Bingus Tube</a></aside><section class="studio-main">' + content + '</section></div>';
+  }
+
+  function studioHeading(title, subtitle, extra) {
+    return '<div class="studio-page-heading"><div><h1>' + title + '</h1>' +
+      (subtitle ? '<p>' + subtitle + '</p>' : '') + '</div>' + (extra || '') + '</div>';
+  }
+
+  async function renderStudioVideo(video) {
+    const content = studioHeading("Video details", "Edit the information and publishing settings for this upload.",
+      '<a class="secondary-button" href="/studio?tab=content" data-link>Back to content</a>') +
+      '<form class="studio-edit-form" data-form="studio-video" data-video="' + esc(video.id) + '">' +
+      '<div class="studio-edit-preview">' + (video.thumbnail_path ? '<img src="' + esc(thumbnailUrl(video)) + '" alt="">' : '<div class="video-thumb-placeholder">' + icon("play",32) + '</div>') +
+      '<div><strong>' + esc(video.title) + '</strong><a href="/watch?v=' + encodeURIComponent(video.id) + '" data-link>Open watch page</a></div></div>' +
+      '<div class="field"><label>Title</label><input name="title" maxlength="100" required value="' + esc(video.title) + '"></div>' +
+      '<div class="field"><label>Description</label><textarea name="description" maxlength="5000">' + esc(video.description || "") + '</textarea></div>' +
+      '<div class="studio-edit-grid"><div class="field"><label>Visibility</label><select name="visibility">' +
+      ["public","unlisted","private"].map(function (v) { return '<option value="' + v + '"' + (video.visibility === v ? " selected" : "") + '>' + v[0].toUpperCase() + v.slice(1) + '</option>'; }).join("") +
+      '</select></div><div class="field"><label>Category</label><select name="category">' +
+      categories.filter(function (c) { return c !== "All"; }).map(function (c) { return '<option' + (video.category === c ? " selected" : "") + '>' + esc(c) + '</option>'; }).join("") +
+      '</select></div><div class="field"><label>Publish state</label><select name="status"><option value="published"' + (video.status === "published" ? " selected" : "") + '>Published</option><option value="draft"' + (video.status === "draft" ? " selected" : "") + '>Draft</option></select></div></div>' +
+      '<div class="field"><label>Replace thumbnail</label><input type="file" name="thumbnail" accept="image/png,image/jpeg,image/webp"></div>' +
+      '<div class="studio-form-actions"><button class="primary-button" type="submit">Save changes</button><button class="secondary-button" type="button" data-action="delete-video" data-video="' + esc(video.id) + '">Delete video</button></div><div class="studio-form-message" aria-live="polite"></div></form>';
+    shell(studioFrame("content", content), "studio-shell-page");
+  }
+
   async function renderStudio() {
     if (!state.user) { navigate("/signin"); return; }
+    const params = new URLSearchParams(location.search);
+    const tab = params.get("tab") || "dashboard";
+    const videoId = params.get("video");
+    if (videoId) {
+      const found = await state.db.from("videos").select("*").eq("id", videoId).eq("user_id", state.user.id).maybeSingle();
+      if (found.error || !found.data) { shell(emptyState("Video not found", "This upload is not available in your Studio.")); return; }
+      return renderStudioVideo(found.data);
+    }
+
     const result = await state.db.from("videos")
-      .select("id,title,thumbnail_path,visibility,status,view_count,created_at")
+      .select("id,title,description,thumbnail_path,visibility,status,view_count,created_at,published_at,duration,is_short,category")
       .eq("user_id", state.user.id).order("created_at", { ascending: false });
     if (result.error) {
       shell(emptyState("Couldn't load Studio", esc(result.error.message)));
       return;
     }
     const videos = result.data || [];
+    const ids = videos.map(function (v) { return v.id; });
     const totalViews = videos.reduce(function (sum, v) { return sum + Number(v.view_count || 0); }, 0);
-    const rows = videos.map(function (v) {
-      const url = v.thumbnail_path ? thumbnailUrl(v) : "";
-      return '<tr><td><div class="studio-video">' +
-        (url ? '<img src="' + esc(url) + '" alt="">' : '<div class="video-thumb-placeholder">' + icon("play", 20) + '</div>') +
-        '<div><strong>' + esc(v.title) + '</strong><small class="video-channel">' + timeAgo(v.created_at) + '</small></div></div></td>' +
-        '<td><span class="badge">' + esc(v.visibility) + '</span></td><td>' + formatViews(v.view_count) + '</td>' +
-        '<td><button class="secondary-button" data-action="delete-video" data-video="' + esc(v.id) + '">Delete</button></td></tr>';
-    }).join("");
-    const content = '<div class="studio-layout"><div class="studio-top"><h1>Channel content</h1><a class="primary-button" href="/upload" data-link>Upload videos</a></div>' +
-      '<div class="studio-stats"><div class="stat-box"><span>Videos</span><strong>' + videos.length + '</strong></div>' +
-      '<div class="stat-box"><span>Total views</span><strong>' + totalViews.toLocaleString() + '</strong></div>' +
-      '<div class="stat-box"><span>Public videos</span><strong>' + videos.filter(function (v) { return v.visibility === "public"; }).length + '</strong></div></div>' +
-      '<h2 class="section-title">Videos</h2>' +
-      (videos.length ? '<div style="overflow-x:auto"><table class="studio-table"><thead><tr><th>Video</th><th>Visibility</th><th>Views</th><th></th></tr></thead><tbody>' + rows + '</tbody></table></div>' :
-        emptyState("No uploads yet", "Videos you upload will appear here.", '<a class="primary-button" href="/upload" data-link>Upload your first video</a>')) +
-      '</div>';
-    shell(content);
+    const publicCount = videos.filter(function (v) { return v.visibility === "public" && v.status === "published"; }).length;
+    const commentCount = ids.length ? await state.db.from("comments").select("id", { count: "exact", head: true }).in("video_id", ids) : { count: 0 };
+    const subscriberCount = await state.db.from("subscriptions").select("subscriber_id", { count: "exact", head: true }).eq("channel_id", state.user.id);
+    let content = "";
+
+    if (tab === "dashboard") {
+      const recent = videos.slice(0, 5);
+      const activity = ids.length ? await state.db.from("comments").select("id,content,created_at,profiles(username,display_name,avatar_url)").in("video_id", ids).order("created_at", { ascending: false }).limit(5) : { data: [] };
+      content = studioHeading("Channel dashboard", "Your channel at a glance.", '<a class="primary-button" href="/upload" data-link>Upload videos</a>') +
+        '<div class="studio-stats"><div class="stat-box"><span>Channel views</span><strong>' + totalViews.toLocaleString() + '</strong></div>' +
+        '<div class="stat-box"><span>Subscribers</span><strong>' + Number(subscriberCount.count || 0).toLocaleString() + '</strong></div>' +
+        '<div class="stat-box"><span>Videos</span><strong>' + videos.length.toLocaleString() + '</strong></div>' +
+        '<div class="stat-box"><span>Comments</span><strong>' + Number(commentCount.count || 0).toLocaleString() + '</strong></div></div>' +
+        '<div class="studio-dashboard-grid"><section class="studio-card"><div class="studio-card-heading"><h2>Recent content</h2><a href="/studio?tab=content" data-link>See all</a></div>' +
+        (recent.length ? '<div class="studio-recent-list">' + recent.map(function (v) {
+          return '<a href="/studio?video=' + encodeURIComponent(v.id) + '" data-link>' + (v.thumbnail_path ? '<img src="' + esc(thumbnailUrl(v)) + '" alt="">' : '<span class="studio-mini-thumb">' + icon("video",18) + '</span>') +
+            '<span><strong>' + esc(v.title) + '</strong><small>' + formatViews(v.view_count) + ' · ' + esc(v.visibility) + '</small></span></a>';
+        }).join("") + '</div>' : '<p class="studio-muted">Upload your first video to start building your channel.</p>') + '</section>' +
+        '<section class="studio-card"><div class="studio-card-heading"><h2>Recent comments</h2><a href="/studio?tab=community" data-link>Open community</a></div>' +
+        ((activity.data || []).length ? (activity.data || []).map(function (c) {
+          return '<div class="studio-comment-preview">' + avatar(c.profiles) + '<div><strong>' + esc(c.profiles && (c.profiles.display_name || c.profiles.username) || "Viewer") + '</strong><p>' + esc(c.content) + '</p><small>' + timeAgo(c.created_at) + '</small></div></div>';
+        }).join("") : '<p class="studio-muted">No comments yet.</p>') + '</section></div>';
+    } else if (tab === "content") {
+      const term = (params.get("q") || "").trim().toLowerCase();
+      const kind = params.get("kind") || "all";
+      const filtered = videos.filter(function (v) {
+        return (!term || v.title.toLowerCase().includes(term)) && (kind === "all" || (kind === "shorts" ? v.is_short : !v.is_short));
+      });
+      const rows = filtered.map(function (v) {
+        const image = v.thumbnail_path ? '<img src="' + esc(thumbnailUrl(v)) + '" alt="">' : '<div class="video-thumb-placeholder">' + icon("play",20) + '</div>';
+        return '<tr><td><a class="studio-video" href="/studio?video=' + encodeURIComponent(v.id) + '" data-link>' + image + '<span><strong>' + esc(v.title) + '</strong><small>' + timeAgo(v.created_at) + (v.is_short ? ' · Short' : '') + '</small></span></a></td>' +
+          '<td><span class="badge">' + esc(v.status) + '</span></td><td><span class="badge">' + esc(v.visibility) + '</span></td><td>' + formatViews(v.view_count) + '</td>' +
+          '<td><a class="secondary-button studio-row-edit" href="/studio?video=' + encodeURIComponent(v.id) + '" data-link>Edit</a></td></tr>';
+      }).join("");
+      content = studioHeading("Channel content", "Manage videos and Shorts, edit their details, and control visibility.", '<a class="primary-button" href="/upload" data-link>Upload</a>') +
+        '<form class="studio-content-filters" method="get" action="/studio"><input type="hidden" name="tab" value="content"><input name="q" value="' + esc(term) + '" placeholder="Search your videos"><select name="kind"><option value="all"' + (kind === "all" ? " selected" : "") + '>All content</option><option value="videos"' + (kind === "videos" ? " selected" : "") + '>Videos</option><option value="shorts"' + (kind === "shorts" ? " selected" : "") + '>Shorts</option></select><button class="secondary-button" type="submit">Filter</button></form>' +
+        (filtered.length ? '<div class="studio-table-wrap"><table class="studio-table"><thead><tr><th>Video</th><th>Status</th><th>Visibility</th><th>Views</th><th></th></tr></thead><tbody>' + rows + '</tbody></table></div>' :
+          emptyState("No matching content", "Try a different search or upload a new video."));
+    } else if (tab === "analytics") {
+      const since = new Date(Date.now() - 29 * 86400000).toISOString();
+      const events = await state.db.from("analytics_events").select("video_id,created_at").eq("channel_id", state.user.id).gte("created_at", since).order("created_at", { ascending: true }).limit(10000);
+      const byDay = new Map();
+      for (let i = 29; i >= 0; i--) {
+        const d = new Date(); d.setHours(0,0,0,0); d.setDate(d.getDate() - i);
+        byDay.set(d.toISOString().slice(0,10), 0);
+      }
+      (events.data || []).forEach(function (e) {
+        const key = new Date(e.created_at).toISOString().slice(0,10);
+        if (byDay.has(key)) byDay.set(key, byDay.get(key) + 1);
+      });
+      const max = Math.max(1, ...Array.from(byDay.values()));
+      const chart = Array.from(byDay.entries()).map(function (entry) {
+        return '<div class="studio-bar-column" title="' + entry[0] + ': ' + entry[1] + ' views"><div class="studio-bar" style="height:' + Math.max(2, entry[1] / max * 100) + '%"></div><span>' + entry[0].slice(5) + '</span></div>';
+      }).join("");
+      const top = videos.slice().sort(function (a,b) { return Number(b.view_count || 0) - Number(a.view_count || 0); }).slice(0,8);
+      content = studioHeading("Channel analytics", "Views recorded by Bingus Tube. Historical daily data begins after the Creator Suite migration is installed.") +
+        '<div class="studio-stats"><div class="stat-box"><span>Lifetime views</span><strong>' + totalViews.toLocaleString() + '</strong></div><div class="stat-box"><span>Subscribers</span><strong>' + Number(subscriberCount.count || 0).toLocaleString() + '</strong></div><div class="stat-box"><span>Published videos</span><strong>' + publicCount.toLocaleString() + '</strong></div><div class="stat-box"><span>Likes</span><strong>—</strong><small>Per-video like counts are available on content pages.</small></div></div>' +
+        '<section class="studio-card"><div class="studio-card-heading"><h2>Views · last 30 days</h2><span class="studio-muted">' + (events.error ? 'Install creator-suite-migration.sql to enable daily history.' : 'Daily view events') + '</span></div>' +
+        (events.error ? '<p class="studio-muted">Daily analytics are not enabled in the database yet. Lifetime counts remain available.</p>' : '<div class="studio-chart">' + chart + '</div>') + '</section>' +
+        '<section class="studio-card"><div class="studio-card-heading"><h2>Top content</h2><a href="/studio?tab=content" data-link>Manage videos</a></div>' +
+        (top.length ? '<div class="studio-recent-list">' + top.map(function (v) { return '<a href="/studio?video=' + encodeURIComponent(v.id) + '" data-link">' + (v.thumbnail_path ? '<img src="' + esc(thumbnailUrl(v)) + '" alt="">' : '<span class="studio-mini-thumb">' + icon("video",18) + '</span>') + '<span><strong>' + esc(v.title) + '</strong><small>' + formatViews(v.view_count) + '</small></span></a>'; }).join("") + '</div>' : '<p class="studio-muted">No published content yet.</p>') + '</section>';
+    } else if (tab === "community") {
+      let comments = [];
+      if (ids.length) {
+        const c = await state.db.from("comments").select("id,video_id,user_id,content,created_at,profiles(username,display_name,avatar_url)").in("video_id", ids).order("created_at", { ascending: false }).limit(200);
+        comments = c.data || [];
+      }
+      const titleMap = new Map(videos.map(function (v) { return [v.id, v.title]; }));
+      content = studioHeading("Community", "Review and remove comments on your videos.") +
+        '<div class="studio-community-list">' + (comments.length ? comments.map(function (c) {
+          return '<article class="studio-community-item">' + avatar(c.profiles) + '<div class="studio-community-body"><div><strong>' + esc(c.profiles && (c.profiles.display_name || c.profiles.username) || "Viewer") + '</strong><small>' + timeAgo(c.created_at) + ' · on ' + esc(titleMap.get(c.video_id) || "your video") + '</small></div><p>' + esc(c.content) + '</p><div class="studio-community-actions"><a href="/watch?v=' + encodeURIComponent(c.video_id) + '" data-link>View video</a><button class="text-button danger" data-action="studio-delete-comment" data-comment="' + esc(c.id) + '">Remove</button></div></div></article>';
+        }).join("") : '<p class="studio-muted">Comments from your videos will appear here.</p>') + '</div>';
+    } else if (tab === "subtitles") {
+      const chosenId = params.get("video") || (videos[0] && videos[0].id) || "";
+      const captions = chosenId ? await state.db.from("video_captions").select("*").eq("video_id", chosenId).eq("user_id", state.user.id).order("language") : { data: [], error: null };
+      const selectedCaption = params.get("caption");
+      const currentCaption = (captions.data || []).find(function (c) { return c.id === selectedCaption; }) || (captions.data || [])[0];
+      content = studioHeading("Subtitles", "Add and maintain WebVTT caption tracks for your videos.") +
+        '<form class="studio-caption-picker" method="get" action="/studio"><input type="hidden" name="tab" value="subtitles"><select name="video">' + videos.map(function (v) { return '<option value="' + esc(v.id) + '"' + (chosenId === v.id ? " selected" : "") + '>' + esc(v.title) + '</option>'; }).join("") + '</select><button class="secondary-button" type="submit">Select video</button></form>' +
+        (chosenId ? '<div class="studio-card"><div class="studio-card-heading"><h2>Caption tracks</h2><span class="studio-muted">' + (captions.data || []).length + ' languages</span></div>' +
+        '<div class="studio-caption-list">' + (captions.data || []).map(function (c) { return '<a class="chip ' + (currentCaption && currentCaption.id === c.id ? "active" : "") + '" href="/studio?tab=subtitles&video=' + encodeURIComponent(chosenId) + '&caption=' + encodeURIComponent(c.id) + '" data-link>' + esc(c.label) + ' · ' + esc(c.language) + '</a>'; }).join("") + '</div>' +
+        '<form class="studio-caption-form" data-form="studio-caption"><input type="hidden" name="video_id" value="' + esc(chosenId) + '">' +
+        '<div class="studio-edit-grid"><div class="field"><label>Language code</label><input name="language" maxlength="12" value="' + esc(currentCaption ? currentCaption.language : "en") + '" required></div><div class="field"><label>Track name</label><input name="label" maxlength="50" value="' + esc(currentCaption ? currentCaption.label : "English") + '" required></div></div>' +
+        '<div class="field"><label>WebVTT captions</label><textarea name="vtt" class="vtt-editor" spellcheck="false" required>' + esc(currentCaption ? currentCaption.vtt : "WEBVTT\\n\\n00:00:00.000 --> 00:00:03.000\\nAdd your first caption here.") + '</textarea></div>' +
+        '<button class="primary-button" type="submit">Save subtitle track</button><div class="studio-form-message" aria-live="polite"></div></form></div>' :
+        emptyState("No videos to caption", "Upload a video first, then add a WebVTT subtitle track.")) +
+        '<div class="notice">Bingus Tube supports creator-provided WebVTT captions. Automatic speech recognition and machine translation are not connected.</div>';
+    } else if (tab === "customization") {
+      const p = state.profile || {};
+      content = studioHeading("Channel customization", "Manage the public information shown on your channel.") +
+        '<form class="studio-edit-form" data-form="studio-profile"><div class="field"><label>Channel name</label><input name="display_name" maxlength="40" value="' + esc(p.display_name || "") + '" required></div>' +
+        '<div class="field"><label>Channel description</label><textarea name="description" maxlength="2000">' + esc(p.description || "") + '</textarea></div>' +
+        '<div class="field"><label>Profile image URL</label><input name="avatar_url" type="url" value="' + esc(p.avatar_url || "") + '" placeholder="https://..."></div>' +
+        '<div class="field"><label>Banner image URL</label><input name="banner_url" type="url" value="' + esc(p.banner_url || "") + '" placeholder="https://..."></div>' +
+        '<button class="primary-button" type="submit">Publish channel changes</button><div class="studio-form-message" aria-live="polite"></div></form>';
+    } else if (tab === "settings") {
+      let defaults = {};
+      try { defaults = JSON.parse(localStorage.getItem("bt-upload-defaults") || "{}"); } catch (e) { defaults = {}; }
+      content = studioHeading("Channel settings", "Set defaults for your next upload on this device.") +
+        '<form class="studio-edit-form" data-form="studio-settings"><div class="field"><label>Default visibility</label><select name="visibility"><option value="public"' + (defaults.visibility === "public" ? " selected" : "") + '>Public</option><option value="unlisted"' + (defaults.visibility === "unlisted" ? " selected" : "") + '>Unlisted</option><option value="private"' + (defaults.visibility === "private" ? " selected" : "") + '>Private</option></select></div>' +
+        '<div class="field"><label>Default category</label><select name="category">' + categories.filter(function (c) { return c !== "All"; }).map(function (c) { return '<option' + (defaults.category === c ? " selected" : "") + '>' + esc(c) + '</option>'; }).join("") + '</select></div>' +
+        '<button class="primary-button" type="submit">Save upload defaults</button><div class="studio-form-message" aria-live="polite"></div></form>' +
+        '<div class="studio-card"><h2>Account</h2><p class="studio-muted">' + esc(state.user.email || "") + '</p><a class="secondary-button" href="/reset-password" data-link>Change password</a></div>';
+    } else if (tab === "earn") {
+      content = studioHeading("Earn", "Monetization status for this channel.") +
+        '<div class="studio-card"><div class="studio-status-large">' + icon("video",34) + '<h2>Monetization is not connected</h2></div><p class="studio-muted">Bingus Tube does not currently process advertising, memberships, donations, or creator payouts. No revenue or eligibility figures are being estimated.</p></div>';
+    } else if (tab === "copyright") {
+      content = studioHeading("Copyright", "Content protection and rights information.") +
+        '<div class="studio-card"><h2>Copyright tools are not connected</h2><p class="studio-muted">Bingus Tube does not currently run audio/video matching, copyright claim reviews, or formal takedown workflows. Only upload content you own or have permission to use.</p></div>';
+    } else if (tab === "audio") {
+      content = studioHeading("Audio library", "Music and sound effects for your videos.") +
+        '<div class="studio-card"><h2>No licensed tracks are available yet</h2><p class="studio-muted">A rights-cleared music library has not been configured. This section will not offer unlicensed tracks.</p></div>';
+    } else {
+      content = studioHeading("Channel dashboard", "Choose a Studio section.") + '<p class="studio-muted">Select a section from the Studio navigation.</p>';
+    }
+    shell(studioFrame(tab, content), "studio-shell-page");
   }
 
   async function renderLibrary() {

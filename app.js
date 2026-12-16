@@ -24,6 +24,9 @@
     video: '<rect x="3" y="5" width="14" height="14" rx="2"/><path d="m17 10 4-2v8l-4-2z"/>',
     clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
     like: '<path d="M7 10v11H4a1 1 0 0 1-1-1v-9a1 1 0 0 1 1-1zm0 0 5-7a3 3 0 0 1 2 3l-1 4h6a2 2 0 0 1 2 2l-1.5 8a2 2 0 0 1-2 1H7"/>',
+    comment: '<path d="M21 11.5a8.5 8.5 0 0 1-8.5 8.5 9 9 0 0 1-4-.9L3 21l1.9-4.4a8.5 8.5 0 1 1 16.1-5.1Z"/>',
+    volumeOff: '<path d="M11 5 6 9H3v6h3l5 4V5Zm5 4 5 6m0-6-5 6"/>',
+    volume: '<path d="M11 5 6 9H3v6h3l5 4V5Zm4 3a6 6 0 0 1 0 8m3-11a10 10 0 0 1 0 14"/>',
     upload: '<path d="M12 16V4m-5 5 5-5 5 5M4 17v3h16v-3"/>',
     bell: '<path d="M18 9a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/>',
     more: '<circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/>',
@@ -468,25 +471,54 @@
     }
     const cards = await Promise.all(shorts.map(async function (short) {
       const signed = await state.db.storage.from("videos").createSignedUrl(short.video_path, 86400);
-      if (signed.error) return "";
+      if (signed.error || !signed.data) return "";
       const profile = short.profiles || {};
-      return '<article class="short-item"><video class="short-player" src="' + esc(signed.data.signedUrl) + '" playsinline loop muted controls preload="metadata"></video>' +
-        '<div class="short-overlay"><div class="short-copy"><a href="/@' + esc(profile.username || "") + '" data-link>' + esc(profile.display_name || profile.username || "Bingus Tube") + '</a>' +
-        '<h2>' + esc(short.title) + '</h2><span>' + formatViews(short.view_count) + ' views</span></div>' +
-        '<a class="short-watch-link" href="/watch?v=' + encodeURIComponent(short.id) + '" data-link>Open video</a></div></article>';
+      const likes = await state.db.from("likes").select("user_id", { count: "exact", head: true }).eq("video_id", short.id);
+      let liked = false;
+      if (state.user) {
+        const mine = await state.db.from("likes").select("video_id").eq("video_id", short.id).eq("user_id", state.user.id).maybeSingle();
+        liked = !!mine.data;
+      }
+      const creator = profile.display_name || profile.username || "Bingus Tube";
+      return '<article class="short-item" data-short-id="' + esc(short.id) + '">' +
+        '<video class="short-player" src="' + esc(signed.data.signedUrl) + '" playsinline loop muted preload="metadata" aria-label="' + esc(short.title) + '"></video>' +
+        '<div class="short-gradient"></div>' +
+        '<div class="short-copy">' +
+          '<a class="short-creator" href="/@' + esc(profile.username || "") + '" data-link>' + avatar(profile, "short-avatar") + '<span>@' + esc(profile.username || creator) + '</span></a>' +
+          '<h2>' + esc(short.title) + '</h2>' +
+          (short.description ? '<p>' + esc(short.description) + '</p>' : '') +
+          '<span class="short-audio">♪ Original audio · ' + esc(creator) + '</span>' +
+        '</div>' +
+        '<div class="short-actions">' +
+          '<button class="short-action ' + (liked ? "selected" : "") + '" data-action="like" data-video="' + esc(short.id) + '" aria-label="Like Short">' + icon("like", 27) + '<span>' + Number(likes.count || 0).toLocaleString() + '</span></button>' +
+          '<a class="short-action" href="/watch?v=' + encodeURIComponent(short.id) + '#comments" data-link aria-label="Comments">' + icon("comment", 27) + '<span>Comments</span></a>' +
+          '<button class="short-action" data-action="share" data-url="' + esc(location.origin + "/watch?v=" + encodeURIComponent(short.id)) + '" aria-label="Share Short">' + icon("share", 27) + '<span>Share</span></button>' +
+          '<button class="short-action" data-action="watch-later" data-video="' + esc(short.id) + '" aria-label="Save Short">' + icon("clock", 25) + '<span>Save</span></button>' +
+          '<button class="short-action short-mute" data-action="short-mute" aria-label="Unmute video">' + icon("volumeOff", 25) + '<span>Sound</span></button>' +
+          '<a class="short-channel-avatar" href="/@' + esc(profile.username || "") + '" data-link aria-label="Open channel">' + avatar(profile) + '</a>' +
+        '</div></article>';
     }));
-    shell('<div class="shorts-page"><div class="shorts-heading"><h1>Shorts</h1><a class="secondary-button" href="/upload" data-link>Upload a Short</a></div><div class="shorts-feed">' + cards.filter(Boolean).join("") + '</div></div>', "shorts-shell");
+    shell('<div class="shorts-page"><div class="shorts-feed" aria-label="Shorts feed">' + cards.filter(Boolean).join("") + '</div></div>', "shorts-shell");
+    const feed = document.querySelector(".shorts-feed");
     const players = Array.from(document.querySelectorAll(".short-player"));
     if ("IntersectionObserver" in window) {
       const observer = new IntersectionObserver(function (entries) {
         entries.forEach(function (entry) {
           const player = entry.target;
-          if (entry.isIntersecting && entry.intersectionRatio >= 0.7) player.play().catch(function () {});
-          else player.pause();
+          if (entry.isIntersecting && entry.intersectionRatio >= 0.72) {
+            players.forEach(function (other) { if (other !== player) other.pause(); });
+            player.play().catch(function () {});
+          } else player.pause();
         });
-      }, { threshold: [0, 0.7, 1] });
+      }, { root: feed, threshold: [0, 0.35, 0.72, 1] });
       players.forEach(function (player) { observer.observe(player); });
     }
+    players.forEach(function (player) {
+      player.addEventListener("click", function () {
+        if (player.paused) player.play().catch(function () {});
+        else player.pause();
+      });
+    });
   }
 
   async function render() {
@@ -900,6 +932,14 @@
         if (navigator.share) await navigator.share({ title: document.title, url: url });
         else { await navigator.clipboard.writeText(url); toast("Link copied."); }
       } catch (e) { if (e.name !== "AbortError") toast("Couldn't share this link."); }
+    } else if (action === "short-mute") {
+      const item = button.closest(".short-item");
+      const player = item && item.querySelector(".short-player");
+      if (player) {
+        player.muted = !player.muted;
+        button.innerHTML = icon(player.muted ? "volumeOff" : "volume", 25) + '<span>Sound</span>';
+        button.setAttribute("aria-label", player.muted ? "Unmute video" : "Mute video");
+      }
     } else if (action === "delete-video") {
       await deleteVideo(button.dataset.video);
     }

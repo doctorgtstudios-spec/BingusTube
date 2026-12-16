@@ -14,33 +14,35 @@
   const categories = ["All", "Gaming", "Music", "Entertainment", "People & Blogs", "Education", "Science & Technology", "Sports", "Comedy", "Film & Animation"];
 
   const paths = {
-    menu: '<path d="M4 6h16M4 12h16M4 18h16"/>',
+    menu: '<path d="M3 6h18M3 12h18M3 18h18"/>',
     search: '<circle cx="10.8" cy="10.8" r="6.8"/><path d="m16 16 4.5 4.5"/>',
     home: '<path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>',
     shorts: '<path d="m16.5 3.2 3.2 1.9a3 3 0 0 1 0 5.2l-3.2 1.9-2.8-1.6 3.6-2.1-3.6-2.1zM7.5 20.8l-3.2-1.9a3 3 0 0 1 0-5.2l3.2-1.9 2.8 1.6-3.6 2.1 3.6 2.1zM7.5 3.2l9 5.2M16.5 20.8l-9-5.2"/>',
-    subs: '<path d="M4 7h16v13H4zM8 4h8M9 10v7m6-7v7"/>',
+    subs: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m10 9 5 3-5 3z" fill="currentColor" stroke="none"/>',
     you: '<circle cx="12" cy="8" r="3.5"/><path d="M5 21a7 7 0 0 1 14 0"/>',
     history: '<path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5m4-1v5l3 2"/>',
     video: '<rect x="3" y="5" width="14" height="14" rx="2"/><path d="m17 10 4-2v8l-4-2z"/>',
     clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
     like: '<path d="M7 10v11H4a1 1 0 0 1-1-1v-9a1 1 0 0 1 1-1zm0 0 5-7a3 3 0 0 1 2 3l-1 4h6a2 2 0 0 1 2 2l-1.5 8a2 2 0 0 1-2 1H7"/>',
+    dislike: '<path d="M7 14V3H4a1 1 0 0 0-1 1v9a1 1 0 0 0 1 1zm0 0 5 7a3 3 0 0 0 2-3l-1-4h6a2 2 0 0 0 2-2l-1.5-8a2 2 0 0 0-2-1H7"/>',
     comment: '<path d="M21 11.5a8.5 8.5 0 0 1-8.5 8.5 9 9 0 0 1-4-.9L3 21l1.9-4.4a8.5 8.5 0 1 1 16.1-5.1Z"/>',
     volumeOff: '<path d="M11 5 6 9H3v6h3l5 4V5Zm5 4 5 6m0-6-5 6"/>',
     volume: '<path d="M11 5 6 9H3v6h3l5 4V5Zm4 3a6 6 0 0 1 0 8m3-11a10 10 0 0 1 0 14"/>',
     upload: '<path d="M12 16V4m-5 5 5-5 5 5M4 17v3h16v-3"/>',
     plus: '<path d="M12 5v14M5 12h14"/>',
     bell: '<path d="M18 9a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/>',
-    more: '<circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/>',
-    share: '<path d="M12 15V3m-5 5 5-5 5 5M5 13v7h14v-7"/>',
+    more: '<circle cx="5" cy="12" r="1.5" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.5" fill="currentColor" stroke="none"/><circle cx="19" cy="12" r="1.5" fill="currentColor" stroke="none"/>',
+    share: '<path d="M12 16V4m-5 5 5-5 5 5M5 13v7h14v-7"/>',
+    save: '<path d="M6 3h12v18l-6-4-6 4z"/>',
     check: '<path d="m5 12 4 4L19 6"/>',
     play: '<path d="m8 5 11 7-11 7z" fill="currentColor" stroke="none"/>',
     close: '<path d="m6 6 12 12M18 6 6 18"/>',
     chevron: '<path d="m9 18 6-6-6-6"/>',
-    settings: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1-1.6 2.7-.2-.1a1.7 1.7 0 0 0-1.8.2l-.2.1h-3.2l-.1-.2a1.7 1.7 0 0 0-1.6-1l-.2.1-2.7-1.6.1-.2a1.7 1.7 0 0 0-.2-1.8l-.1-.2v-3.2l.2-.1a1.7 1.7 0 0 0 1-1.6l-.1-.2 1.6-2.7.2.1a1.7 1.7 0 0 0 1.8-.2l.2-.1h3.2l.1.2a1.7 1.7 0 0 0 1.6 1l.2-.1 2.7 1.6-.1.2a1.7 1.7 0 0 0 .2 1.8l.1.2v3.2z"/>'
+    settings: '<path d="M12 8.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7Z"/><path d="m19.4 15 .1.1-1.5 2.6-.2-.1a2 2 0 0 0-2 .2l-.2.1h-3l-.1-.2a2 2 0 0 0-1.8-1l-.2.1-2.6-1.5.1-.2a2 2 0 0 0-.2-2l-.1-.2v-3l.2-.1a2 2 0 0 0 1-1.8l-.1-.2 1.5-2.6.2.1a2 2 0 0 0 2-.2l.2-.1h3l.1.2a2 2 0 0 0 1.8 1l.2-.1 2.6 1.5-.1.2a2 2 0 0 0 .2 2l.1.2v3z"/>'
   };
 
   function icon(name, size = 22) {
-    return '<svg width="' + size + '" height="' + size + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + (paths[name] || paths.more) + '</svg>';
+    return '<svg width="' + size + '" height="' + size + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + (paths[name] || paths.more) + '</svg>';
   }
 
   function esc(value) {

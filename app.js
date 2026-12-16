@@ -63,7 +63,24 @@
     check: "check.png",
     info: "info.png",
     volumeOff: "volume-off.png",
-    download: "download.png"
+    volume: "volume-on.png",
+    download: "download.png",
+    timer: "timer.png",
+    scissors: "scissors.png",
+    microphone: "microphone.png",
+    moon: "moon.png",
+    globe: "globe.png",
+    location: "location.png",
+    notificationsActive: "notifications-active.png"
+  };
+
+  const vectorIcons = {
+    chevronDown: "chevron-down.svg",
+    chevronUp: "chevron-up.svg",
+    edit: "edit.svg",
+    grid: "grid.svg",
+    video: "video.svg",
+    volumeVector: "volume.svg"
   };
 
   function icon(name, size = 22) {
@@ -71,7 +88,11 @@
     if (raster) {
       return '<img class="yt-raster-icon" src="/assets/icons-raster/' + raster + '" width="' + size + '" height="' + size + '" alt="" aria-hidden="true">';
     }
-    return '<svg width="' + size + '" height="' + size + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + (paths[name] || paths.more) + '</svg>';
+    const vector = vectorIcons[name];
+    if (vector) {
+      return '<img class="yt-vector-icon" src="/assets/icons/' + vector + '" width="' + size + '" height="' + size + '" alt="" aria-hidden="true">';
+    }
+    return '<svg class="yt-inline-icon" width="' + size + '" height="' + size + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + (paths[name] || paths.more) + '</svg>';
   }
 
   function esc(value) {

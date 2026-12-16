@@ -8,7 +8,8 @@
     profile: null,
     sidebarCollapsed: localStorage.getItem("bt-sidebar-collapsed") === "1",
     category: "All",
-    loading: false
+    loading: false,
+    unreadNotifications: 0
   };
 
   const categories = ["All", "Gaming", "Music", "Entertainment", "People & Blogs", "Education", "Science & Technology", "Sports", "Comedy", "Film & Animation"];
@@ -84,7 +85,7 @@
       '<form class="search-wrap" data-form="search"><input class="search-box" type="search" name="q" placeholder="Search" aria-label="Search" value="' + esc(new URLSearchParams(location.search).get("search_query") || "") + '">' +
       '<button class="search-submit" type="submit" aria-label="Search">' + icon("search", 21) + '</button></form>' +
       '<div class="header-right">' +
-      (user ? '<a href="/upload" data-link class="create-button">' + icon("upload", 18) + '<span>Create</span></a><button class="icon-button" aria-label="Notifications">' + icon("bell") + '</button>' +
+      (user ? '<a href="/upload" data-link class="create-button">' + icon("upload", 18) + '<span>Create</span></a><div class="notification-menu"><button class="icon-button notification-button" data-action="notifications-toggle" aria-label="Notifications">' + icon("bell") + '<span id="notification-count" class="notification-count"' + (state.unreadNotifications ? '' : ' hidden') + '>' + (state.unreadNotifications > 9 ? '9+' : state.unreadNotifications) + '</span></button><div class="notification-popover" id="notification-popover"></div></div>' +
         '<div class="profile-menu" id="profile-menu"><button class="header-avatar" data-action="profile-toggle" aria-label="Account">' + userAvatar + '</button>' +
         '<div class="profile-popover"><div class="popover-user">' + avatar(profile) + '<div><strong>' + esc(userName || "Your account") + '</strong><small>@' + esc(profile ? profile.username : "") + '</small></div></div>' +
         '<a class="menu-item" href="/studio" data-link>' + icon("video", 19) + ' Bingus Tube Studio</a>' +
@@ -108,6 +109,7 @@
       navItem("/studio", "Your videos", "video", path === "/studio") +
       navItem("/feed/watch-later", "Watch later", "clock", path === "/feed/watch-later") +
       navItem("/feed/liked", "Liked videos", "like", path === "/feed/liked") +
+      navItem("/feed/playlists", "Playlists", "video", path === "/feed/playlists") +
       '</section><section class="sidebar-section extra">' +
       '<div class="sidebar-label">Explore</div>' +
       navItem("/results?search_query=gaming", "Gaming", "video", false) +
@@ -808,6 +810,11 @@
 
   async function renderUpload() {
     if (!state.user) { navigate("/signin"); return; }
+    let defaults = {};
+    try { defaults = JSON.parse(localStorage.getItem("bt-upload-defaults") || "{}"); } catch (e) { defaults = {}; }
+    const categoryOptions = categories.filter(function (c) { return c !== "All"; }).map(function (c) {
+      return '<option' + (defaults.category === c ? " selected" : "") + '>' + esc(c) + '</option>';
+    }).join("");
     const content = '<div class="upload-page"><div class="page-heading"><h1>Upload videos</h1></div>' +
       '<form data-form="upload" id="upload-form">' +
       '<div class="upload-drop" id="upload-drop"><div>' + icon("upload", 38) +
@@ -818,8 +825,12 @@
       '<div class="field"><label for="upload-description">Description</label><textarea id="upload-description" name="description" maxlength="5000" placeholder="Tell viewers about your video"></textarea></div>' +
       '<div class="field"><label for="upload-thumbnail">Thumbnail (optional)</label><input id="upload-thumbnail" name="thumbnail" type="file" accept="image/png,image/jpeg,image/webp"></div>' +
       '<div class="field"><label for="upload-type">Video format</label><select id="upload-type" name="video_type"><option value="regular">Regular video</option><option value="short">Short (vertical, up to 3 minutes)</option></select></div>' +
-      '<div class="field"><label for="upload-category">Category</label><select id="upload-category" name="category"><option>Gaming</option><option>Music</option><option>People & Blogs</option><option>Entertainment</option><option>Education</option><option>Science & Technology</option><option>Sports</option><option>News & Politics</option><option>Comedy</option><option>Film & Animation</option></select></div>' +
-      '<div class="field"><label for="upload-visibility">Visibility</label><select id="upload-visibility" name="visibility"><option value="public">Public</option><option value="unlisted">Unlisted</option><option value="private">Private</option></select></div>' +
+      '<div class="field"><label for="upload-category">Category</label><select id="upload-category" name="category">' + categoryOptions + '</select></div>' +
+      '<div class="field"><label for="upload-visibility">Visibility</label><select id="upload-visibility" name="visibility">' +
+      '<option value="public"' + (defaults.visibility === "public" || !defaults.visibility ? " selected" : "") + '>Public</option>' +
+      '<option value="unlisted"' + (defaults.visibility === "unlisted" ? " selected" : "") + '>Unlisted</option>' +
+      '<option value="private"' + (defaults.visibility === "private" ? " selected" : "") + '>Private</option></select></div>' +
+      '<div class="field"><label for="upload-status">Publishing</label><select id="upload-status" name="status"><option value="published">Publish now</option><option value="draft">Save as draft</option></select></div>' +
       '<div class="notice">Large videos use resumable uploads. Upload limits still depend on the maximum file size configured in your Supabase project.</div>' +
       '<div id="upload-status" class="video-channel" aria-live="polite"></div><div class="progress-track"><div id="upload-progress" class="progress-fill"></div></div>' +
       '<button class="primary-button" id="upload-submit" type="submit">Upload</button></form></div>';
@@ -894,6 +905,8 @@
     const path = location.pathname;
     try {
       if (path === "/watch") return await renderWatch();
+      if (path === "/playlist") return await renderPlaylist();
+      if (path === "/feed/playlists") return await renderPlaylists();
       if (path === "/playlist") return await renderPlaylist();
       if (path.startsWith("/@")) return await renderChannel();
       if (path === "/results") return await renderSearch();
@@ -1040,12 +1053,12 @@
         is_short: isShort,
         category: form.elements.category.value,
         visibility: form.elements.visibility.value,
-        status: "published"
+        status: form.elements.status ? form.elements.status.value : "published"
       }).select("id").single();
       if (insert.error) throw insert.error;
       localStorage.removeItem(resumeKey);
-      toast("Your video was uploaded.");
-      navigate("/watch?v=" + encodeURIComponent(insert.data.id));
+      toast(form.elements.status && form.elements.status.value === "draft" ? "Draft saved." : "Your video was uploaded.");
+      navigate(form.elements.status && form.elements.status.value === "draft" ? "/studio?tab=content" : "/watch?v=" + encodeURIComponent(insert.data.id));
     } catch (error) {
       console.error("Upload failed", error);
       status.textContent = error.message || "Upload failed. Your resumable upload can be retried with the same file.";
@@ -1319,6 +1332,7 @@
       state.session = current.data.session;
       state.user = state.session ? state.session.user : null;
       await loadOwnProfile();
+      await updateNotificationCount();
       state.db.auth.onAuthStateChange(function (event, session) {
         state.session = session;
         state.user = session ? session.user : null;

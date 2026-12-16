@@ -41,6 +41,9 @@
     fullscreen: '<path d="M8 3H3v5M16 3h5v5M3 16v5h5M21 16v5h-5"/>',
     close: '<path d="m6 6 12 12M18 6 6 18"/>',
     chevron: '<path d="m9 18 6-6-6-6"/>',
+    dashboard: '<rect x="3" y="3" width="8" height="8" rx="1"/><rect x="13" y="3" width="8" height="5" rx="1"/><rect x="13" y="10" width="8" height="11" rx="1"/><rect x="3" y="13" width="8" height="8" rx="1"/>',
+    analytics: '<path d="M3 3v18h18"/><path d="m7 14 4-4 3 2 6-7"/>',
+    earn: '<circle cx="12" cy="12" r="9"/><path d="M15.5 8.5c-.7-.7-1.6-1-3-1-1.7 0-2.8.8-2.8 2s1 1.8 2.8 2.2 2.8 1 2.8 2.3-1.1 2.2-3 2.2c-1.3 0-2.4-.4-3.3-1.2M12 5.5v13"/>',
     settings: '<path d="M12 8.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7Z"/><path d="m19.4 15 .1.1-1.5 2.6-.2-.1a2 2 0 0 0-2 .2l-.2.1h-3l-.1-.2a2 2 0 0 0-1.8-1l-.2.1-2.6-1.5.1-.2a2 2 0 0 0-.2-2l-.1-.2v-3l.2-.1a2 2 0 0 0 1-1.8l-.1-.2 1.5-2.6.2.1a2 2 0 0 0 2-.2l.2-.1h3l.1.2a2 2 0 0 0 1.8 1l.2-.1 2.6 1.5-.1.2a2 2 0 0 0 .2 2l.1.2v3z"/>'
   };
 
@@ -90,6 +93,7 @@
         '<div class="profile-popover"><div class="popover-user">' + avatar(profile) + '<div><strong>' + esc(userName || "Your account") + '</strong><small>@' + esc(profile ? profile.username : "") + '</small></div></div>' +
         '<a class="menu-item" href="/studio" data-link>' + icon("video", 19) + ' Bingus Tube Studio</a>' +
         '<a class="menu-item" href="/@' + esc(profile ? profile.username : "") + '" data-link>' + icon("you", 19) + ' Your channel</a>' +
+        '<button class="menu-item" data-action="install-app">' + icon("upload", 19) + ' Install app</button>' +
         '<button class="menu-item" data-action="logout">' + icon("close", 19) + ' Sign out</button></div></div>'
         : '<a class="signin-button" href="/signin" data-link>' + icon("you", 19) + ' Sign in</a>') +
       '</div></header>';
@@ -121,6 +125,19 @@
 
   function mobileBottomBar() {
     const path = location.pathname;
+    if (path === "/studio") {
+      const current = new URLSearchParams(location.search).get("tab") || "dashboard";
+      const items = [
+        ["dashboard", "Dashboard", "dashboard"],
+        ["content", "Content", "video"],
+        ["analytics", "Analytics", "analytics"],
+        ["community", "Community", "comment"],
+        ["earn", "Earn", "earn"]
+      ];
+      return '<nav class="studio-mobile-nav" aria-label="Studio navigation">' + items.map(function (item) {
+        return '<a class="studio-mobile-item ' + (current === item[0] ? "active" : "") + '" href="/studio?tab=' + item[0] + '" data-link>' + icon(item[2], 22) + '<span>' + item[1] + '</span></a>';
+      }).join("") + '</nav>';
+    }
     const profileHref = state.profile && state.profile.username ? "/@" + state.profile.username : "/signin";
     const profileLabel = state.profile && state.profile.username ? "You" : "Profile";
     const profileIcon = state.profile && state.profile.avatar_url
@@ -131,7 +148,7 @@
       '<a class="mobile-nav-item ' + (path === "/shorts" ? "active" : "") + '" href="/shorts" data-link>' + icon("shorts", 23) + '<span>Shorts</span></a>' +
       '<a class="mobile-create" href="/upload" data-link aria-label="Create"><span>' + icon("upload", 25) + '</span></a>' +
       '<a class="mobile-nav-item ' + (path === "/feed/subscriptions" ? "active" : "") + '" href="/feed/subscriptions" data-link>' + icon("subs", 23) + '<span>Subscriptions</span></a>' +
-      '<a class="mobile-nav-item ' + (path.startsWith("/@") || path === "/studio" ? "active" : "") + '" href="' + profileHref + '" data-link>' + (state.profile && state.profile.avatar_url ? '<span class="mobile-nav-avatar">' + profileIcon + '</span>' : profileIcon) + '<span>' + profileLabel + '</span></a>' +
+      '<a class="mobile-nav-item ' + (path.startsWith("/@") ? "active" : "") + '" href="' + profileHref + '" data-link>' + (state.profile && state.profile.avatar_url ? '<span class="mobile-nav-avatar">' + profileIcon + '</span>' : profileIcon) + '<span>' + profileLabel + '</span></a>' +
       '</nav>';
   }
 
@@ -861,7 +878,10 @@
       shell(emptyState("Couldn't load Shorts", esc(result.error.message)));
       return;
     }
-    const shorts = Array.isArray(result.data) ? result.data : [];
+    const allShorts = Array.isArray(result.data) ? result.data : [];
+    const memoryHint = Number(navigator.deviceMemory || 4);
+    const maxShorts = memoryHint <= 4 ? 8 : (window.innerWidth <= 700 ? 12 : 20);
+    const shorts = allShorts.slice(0, maxShorts);
     if (!shorts.length) {
       shell(emptyState("No Shorts yet", "Vertical videos uploaded as Shorts will appear here.", state.user ? '<a class="primary-button" href="/upload" data-link>Upload a Short</a>' : ''));
       return;
@@ -878,7 +898,7 @@
       }
       const creator = profile.display_name || profile.username || "Bingus Tube";
       return '<article class="short-item" data-short-id="' + esc(short.id) + '">' +
-        '<video class="short-player" src="' + esc(signed.data.signedUrl) + '" playsinline loop muted preload="metadata" aria-label="' + esc(short.title) + '"></video>' +
+        '<video class="short-player" src="' + esc(signed.data.signedUrl) + '" playsinline loop muted preload="none" aria-label="' + esc(short.title) + '"></video>' +
         '<div class="short-gradient"></div>' +
         '<div class="short-copy">' +
           '<a class="short-creator" href="/@' + esc(profile.username || "") + '" data-link>' + avatar(profile, "short-avatar") + '<span>@' + esc(profile.username || creator) + '</span></a>' +
@@ -904,6 +924,7 @@
           const player = entry.target;
           if (entry.isIntersecting && entry.intersectionRatio >= 0.72) {
             players.forEach(function (other) { if (other !== player) other.pause(); });
+            player.preload = "metadata";
             player.play().catch(function () {});
           } else player.pause();
         });
@@ -1426,6 +1447,15 @@
         state.sidebarCollapsed = !state.sidebarCollapsed;
         localStorage.setItem("bt-sidebar-collapsed", state.sidebarCollapsed ? "1" : "0");
         shellNode.classList.toggle("collapsed", state.sidebarCollapsed);
+      }
+    } else if (action === "install-app") {
+      if (window.__btInstallPrompt) {
+        const promptEvent = window.__btInstallPrompt;
+        window.__btInstallPrompt = null;
+        promptEvent.prompt();
+        await promptEvent.userChoice;
+      } else {
+        toast("Use your browser menu and choose Install app or Add to Home Screen.");
       }
     } else if (action === "profile-toggle") {
       document.getElementById("profile-menu").classList.toggle("open");

@@ -88,11 +88,44 @@ For best browser compatibility, upload MP4 files encoded with H.264 video and AA
 6. Try an unlisted link and a private video to check visibility behavior.
 7. Add a comment, like the video, and subscribe to the channel.
 
-## Current first-version scope
+## Current feature scope
 
-Included: home feed, category filtering, title search, sign-up/sign-in, channel pages, video watch pages, signed private-bucket playback, resumable video uploads, optional custom thumbnails, comments, likes, subscriptions, watch history, Watch later, liked videos, and a basic Studio content page.
+Included in the repository:
+- Home feed, search, categories, channel pages, subscriptions and Shorts.
+- Watch player controls, captions, theater mode, fullscreen and picture-in-picture where supported.
+- Accounts, uploads, private video storage, public thumbnails, comments, likes and subscriptions.
+- Watch history, Watch later, liked videos and playlists.
+- Creator Studio dashboard, content editing, analytics, comment moderation, creator-provided WebVTT captions, channel customization and upload defaults.
+- Subscriber notifications, installable PWA shell and Android WebView wrapper.
 
-Not included yet: video transcoding and adaptive streaming, automatic thumbnail generation, playlists, Shorts playback/editor, creator analytics, notifications, content moderation tools, and full native-app/APK integration. Those can be added in later passes after the base project is deployed and tested.
+Not connected yet:
+- Ad revenue, memberships, donations or creator payouts.
+- Copyright fingerprint matching, automated claim disputes or automated takedown workflows.
+- A licensed music catalogue.
+- Automatic speech-to-text captions or machine translation.
+- Video transcoding/adaptive bitrate streaming, scheduled publishing, live streaming, and native offline downloads with protected media.
+
+The Studio sections for unavailable external services show their status instead of displaying invented metrics or controls that cannot work.
+
+## 7. Enable the Creator Suite database features
+
+For an existing project where `schema.sql` is already installed, open Supabase Dashboard → SQL Editor → New query and run:
+
+```text
+supabase/creator-suite-migration.sql
+```
+
+This migration adds:
+- Channel description and banner fields.
+- Playlists and playlist items with Row Level Security.
+- Creator-provided WebVTT caption tracks.
+- Per-view analytics events recorded by the existing view-count RPC.
+- Subscriber notifications when a channel publishes a public video.
+
+Do not re-run the base schema on a populated project just to enable these features. Run the migration above after the existing base tables are present.
+
+For a new project, run `supabase/schema.sql` first. The Shorts RPC in `supabase/shorts-rpc.sql` is optional now: the app falls back to a direct RLS-protected query if the RPC is missing. The direct query still requires the base `videos.is_short` column, which is already included in the repository's current base schema.
+
 
 ## Security notes
 

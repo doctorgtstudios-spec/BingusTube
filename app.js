@@ -169,8 +169,8 @@
     return '<nav class="mobile-bottom-bar" aria-label="Mobile navigation">' +
       '<a class="mobile-nav-item ' + (path === "/" ? "active" : "") + '" href="/" data-link>' + icon("home", 23) + '<span>Home</span></a>' +
       '<a class="mobile-nav-item ' + (path === "/shorts" ? "active" : "") + '" href="/shorts" data-link>' + icon("shorts", 23) + '<span>Shorts</span></a>' +
-      '<a class="mobile-create" href="/upload" data-link aria-label="Create"><span>' + icon("upload", 25) + '</span></a>' +
-      '<a class="mobile-nav-item ' + (path === "/feed/subscriptions" ? "active" : "") + '" href="/feed/subscriptions" data-link>' + icon("subs", 23) + '<span>Subscriptions</span></a>' +
+      '<a class="mobile-create" href="/upload" data-link aria-label="Create"><span>' + icon("plus", 25) + '</span></a>' +
+      
       '<a class="mobile-nav-item ' + (path.startsWith("/@") ? "active" : "") + '" href="' + profileHref + '" data-link>' + (state.profile && state.profile.avatar_url ? '<span class="mobile-nav-avatar">' + profileIcon + '</span>' : profileIcon) + '<span>' + profileLabel + '</span></a>' +
       '</nav>';
   }
